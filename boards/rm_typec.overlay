@@ -31,6 +31,29 @@
     aliases {
         watchdog0 = &iwdg;  /* 将 watchdog0 指向 IWDG 硬件 */
     };
+    dial_motor:lk_motor6{
+        compatible = "rp,lk-can-motor";
+        status = "okay";
+        can-bus = <&can1>;
+        rx-manager = <&can_rx_mgr1>;
+        tx-manager = <&can_tx_mgr1>;
+        tx-id = <0x141>;
+        rx-id = <0x141>;
+        motor-type = "MG";
+        label = "dial_motor";
+        control-mode = "single_control";
+        Tx-feq = <500>;
+        motor-encoder = <65532>;
+        motor-transmission-ratio = <10>;     //减速比在拨盘处已经被包含，拨盘电机不需要再设置减速比
+    };
+    remote: remote0 {
+        status = "okay";
+        compatible = "rp,dt7-remote";
+        uart = <&usart3>;
+    };
+    aliases {
+        remote0 = &remote;
+    };
 };
 
 &iwdg {

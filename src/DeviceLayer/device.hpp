@@ -2,6 +2,7 @@
 #include "rtt.h"
 #include "iwdg.h"
 #include "device_motor.hpp"
+#include "rc_sensor.hpp"
 
 int Device_Init(void);
 

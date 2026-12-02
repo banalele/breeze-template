@@ -20,6 +20,13 @@ int Device_Init(void)
         return ret;
     }
 
+    ret = breeze::device::RcSensor_Init();
+    if (ret != 0)
+    {
+        LOG_ERR("RcSensor_Init failed with error code: %d", ret);
+        return ret;
+    }
+
     ret = Motor_Init();
     if (ret != 0)
     {

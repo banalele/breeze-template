@@ -36,7 +36,11 @@ target_sources(app PRIVATE
     src/main.cpp
     src/TaskLayer/all_task.cpp
     src/TaskLayer/conf_task.cpp
+    src/ModuleLayer/app_module.cpp
     src/DeviceLayer/device.cpp
+    src/DeviceLayer/rc_sensor.cpp
+    src/DeviceLayer/device_motor.cpp
+    src/DeviceLayer/motor.cpp
     src/DeviceLayer/iwdg.c
     src/DeviceLayer/rtt.c
 )
@@ -46,6 +50,12 @@ target_include_directories(app PRIVATE
     src/DeviceLayer                 # 设备层头文件（如 device.hpp）
     src/TaskLayer                   # 任务层头文件（如 conf_task.hpp）
     src/ConfigLayer                 # 配置层头文件（如 rp_device_config.h）
+    src/ModuleLayer                 # 模块层头文件（如 app_module.hpp）
 )
 
 target_link_libraries(app PRIVATE ramenx)
+
+# shooter 模块（拨盘 Feed / 摩擦轮）: 提供 "feed.hpp" 等头文件与实现
+if(TARGET breeze_shooter)
+    target_link_libraries(app PRIVATE breeze_shooter)
+endif()
