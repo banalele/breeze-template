@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(motor, LOG_LEVEL_INF);
@@ -80,6 +81,36 @@ int Motor::Init()
 				Config.EncoderCounts = 8192.0f;
 			}
 
+			/* 堵转默认值: 调用方未填时按电机类型补 */
+			if (Config.StallCurrentThreshold <= 0.0f)
+			{
+				if (Config.Type == MotorType::Dji)
+				{
+					/* DJI 满量程 ±16384 的 15%2458 */
+					Config.StallCurrentThreshold = 1000.0f;
+				}
+				else if (Config.Type == MotorType::Lk)
+				{
+					/* LK 满量程 ±2048 的 25%512 */
+					Config.StallCurrentThreshold = 100.0f;
+				}
+				else
+				{
+					/* DM 反馈是力矩(N·m), 量程随电机型号, 按配置满量程取 25% */
+					Config.StallCurrentThreshold = std::fabs(Config.Conversion.MaxOutput.Value) * 0.25f;
+				}
+			}
+			if (Config.StallSpeedThreshold <= 0.0f)
+			{
+				Config.StallSpeedThreshold = 10.0f;
+			}
+			if (Config.StallDurationMs == 0)
+			{
+				Config.StallDurationMs = 100;
+			}
+			/* 堵转计时起点 */
+			_StuckTimeStart = k_uptime_get_32();
+
 			if (device_is_ready(Config.Dev))
 			{
 				ret = register_motor(Config.Dev);
@@ -123,10 +154,6 @@ int Motor::ClearError()
 	return motor_clear_error(Config.Dev);
 }
 
-int Motor::Heartbeat()
-{
-	return get_motor_heartbeat_status(Config.Dev);
-}
 
 /**
  * @brief 统一输出指令: DJI/LK 为协议原始码, DM 为力矩(N·m)
@@ -264,6 +291,8 @@ void Motor::ReadInto(MotorFeedback &out)
 
 	if (Config.Dev == nullptr)
 	{
+		Stuck = false;
+		_StuckTimeStart = k_uptime_get_32();
 		return;
 	}
 
@@ -271,6 +300,8 @@ void Motor::ReadInto(MotorFeedback &out)
 	out.Online = online;
 	if (!online)
 	{
+		Stuck = false;
+		_StuckTimeStart = k_uptime_get_32();
 		return;
 	}
 
@@ -296,6 +327,7 @@ void Motor::ReadInto(MotorFeedback &out)
 	case MotorType::Lk:
 	{
 		/* 转子 1dps/LSB -> 输出轴 度/秒 */
+		/*LK速度回馈都是电机端的，但是有些电机编码值是输出端的，比如4005E,有些则是电机端的（4005）*/
 		out.Position = encoderDeg;
 		out.Speed = static_cast<float>(rx->speed) / Config.GearRatio;
 		if (motor_rx_has(rx, MOTOR_RX_VALID_IQ))
@@ -312,8 +344,18 @@ void Motor::ReadInto(MotorFeedback &out)
 		const auto &dm = rx->specific_data.dm;
 		out.Position = dm.pos_real * (180.0f / kPi);
 		out.Speed = dm.vel_real * (180.0f / kPi);
-		out.Torque = dm.iq_real;
+		out.Current = dm.iq_real;
 		out.Temperature = static_cast<float>(dm.motor_temp);
+
+		/* errState: 0x00 失能, 0x01 使能, 0x08 超压, 0x09 欠压, 0x0A 过流,
+		 *           0x0B MOS 过温, 0x0C 电机过温, 0x0D 通信异常, 0x0E 过载.
+		 * 失能或出错时状态变化后补一条使能, 避免每个周期重复下发.
+		 */
+		if (((dm.errState == 0x00) || (dm.errState >= 0x08)) && (dm.errState != _LastDmErrState))
+		{
+			(void)motor_enable(Config.Dev);
+		}
+		_LastDmErrState = dm.errState;
 		break;
 	}
 
@@ -321,6 +363,23 @@ void Motor::ReadInto(MotorFeedback &out)
 	default:
 		break;
 	}
+
+	const std::uint32_t now = k_uptime_get_32();
+	const bool stallCondition = (std::fabs(out.Current) >= Config.StallCurrentThreshold) &&
+	                            (std::fabs(out.Speed) <= Config.StallSpeedThreshold);
+
+	if (!stallCondition)
+	{
+		_StuckTimeStart = now;
+		Stuck = false;
+	}
+	else if (!Stuck && (now - _StuckTimeStart >= Config.StallDurationMs))
+	{
+		Stuck = true;
+		SetOutput(0.0f);
+	}
+
+	out.Stuck = Stuck;
 }
 
 } // namespace breeze::device

@@ -108,6 +108,9 @@ struct MotorConfig
 	MotorType Type = MotorType::Dji;
 	LkControlMode LkMode = LkControlMode::Single;
 	MotorConversion Conversion;
+	float StallCurrentThreshold = 0.0f; ///< 堵转电流阈值; <=0 时 Init() 按电机类型取 MaxOutput 的默认比例
+	float StallSpeedThreshold = 0.0f;   ///< 堵转低速阈值, 输出轴度/秒; <=0 时 Init() 取默认值
+	std::uint32_t StallDurationMs = 0;  ///< 堵转持续时间, 毫秒; 0 时 Init() 取默认值
 
 	/* DM MIT 直接取这三组参数的 Kp / Kd, 不额外定义增益 */
 	robotpilots::algorithm::Pid<float>::Config SpeedPid{};            ///< 单速度环
@@ -119,16 +122,17 @@ struct MotorConfig
 /**
  * @brief 电机反馈, 输出轴角度制
  * @note 掉线或驱动无数据时所有字段归 0, 只有 Online 表示状态.
- */
-struct MotorFeedback
+ * LK速度回馈都是电机端的，但是有些电机编码值是输出端的，比如4005E,有些则是电机端的（4005）
+*/
+	struct MotorFeedback
 {
 	float Position = 0.0f;     ///< 度, 输出轴单圈位置(绝对编码器值换算, 不含方向; DM 由驱动给出)
 	float Speed = 0.0f;        ///< 度/秒, 输出轴, 不含方向
-	float Torque = 0.0f;       ///< N·m, 仅 DM 直接给出; DJI/LK 用 Current × Kt 自行换算
-	float Current = 0.0f;      ///< A
+	float Current = 0.0f;      ///< 原始电流码, DJI/LK 为 ±16384 / ±2048, DM 为 扭矩(由上位机决定上下限);
 	float Temperature = 0.0f;  ///< °C
 	std::uint16_t Encoder = 0; ///< 原始单圈编码器
 	bool Online = false;
+	bool Stuck = false;        ///< 堵转状态
 };
 
 /**
@@ -154,11 +158,6 @@ public:
 	int Enable();
 	int Disable();
 	int ClearError();
-
-	/**
-	 * @brief 刷新在线状态(不 pull 反馈时也可调用)
-	 */
-	int Heartbeat();
 
 	/**
 	 * @brief 输出指令, 不区分电流与力矩
@@ -203,8 +202,9 @@ public:
 
 private:
 	void ReadInto(MotorFeedback &out);
-
-	[[nodiscard]] const motor_driver_api_t *Api() const;
+	bool Stuck = false; ///< 堵转状态, 最近一次反馈的判定结果
+	std::uint32_t _StuckTimeStart = 0;
+	std::uint8_t _LastDmErrState = 0x01; ///< DM 上次错误状态, 初始按使能处理
 };
 
 /**
