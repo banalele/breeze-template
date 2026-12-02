@@ -53,7 +53,14 @@
     };
     aliases {
         remote0 = &remote;
+        dbg-uart = &usart6; /* 调试文本输出口（本板 usart1 是 console 口） */
     };
+};
+
+/* 调试串口：921600，与另一块板的 usart1 保持一致 */
+&usart6 {
+    status = "okay";
+    current-speed = <921600>;
 };
 
 &iwdg {

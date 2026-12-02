@@ -82,3 +82,15 @@
 &usart10 {
 	current-speed = <2000000>;
 };
+
+/* 调试串口：921600，与另一块板的 usart6 保持一致 */
+&usart1 {
+	status = "okay";
+	current-speed = <921600>;
+};
+
+/ {
+	aliases {
+		dbg-uart = &usart1;
+	};
+};

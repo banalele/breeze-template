@@ -1,5 +1,11 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+//下面用于输出电机情况
+#include <zephyr/device.h>
+#include <zephyr/devicetree.h>
+#include <zephyr/drivers/uart.h>
+
+#include <cstdio>
 
 #include <robotpilots/algorithm/math.hpp>
 
@@ -122,6 +128,9 @@ void StartHeartbeatTask(void *arg1, void *arg2, void *arg3)
 // VOFA+ JustFloat模式 帧尾
 static const uint8_t vofa_tail[4] = {0x00, 0x00, 0x80, 0x7F};
 
+/* 串口1: MC-02 是 usart1, RM 板是 usart6, 由各板 overlay 的 dbg-uart 别名统一 */
+static const struct device *const dbg_uart = DEVICE_DT_GET(DT_ALIAS(dbg_uart));
+
 void StartMonitorTask(void *arg1, void *arg2, void *arg3)
 {
     LOG_INF("Monitor Task started");
@@ -135,6 +144,15 @@ void StartMonitorTask(void *arg1, void *arg2, void *arg3)
         };
         SEGGER_RTT_Write(RTT_CH_VOFA_1, vofa_data, sizeof(vofa_data));
         SEGGER_RTT_Write(RTT_CH_VOFA_1, vofa_tail, sizeof(vofa_tail));
+
+        /* 串口1输出拨盘电机温度与转速 */
+        char line[64];
+        const int n = snprintf(line, sizeof(line), "temp=%.1fC, speed=%.1fdeg/s\r\n",
+                               static_cast<double>(mfb.Temperature), static_cast<double>(mfb.Speed));
+        for (int i = 0; i < n && i < static_cast<int>(sizeof(line)); ++i)
+        {
+            uart_poll_out(dbg_uart, static_cast<unsigned char>(line[i]));
+        }
 
         k_sleep(K_MSEC(10));
     }
