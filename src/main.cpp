@@ -4,6 +4,7 @@
 #include <SEGGER_RTT.h>			// RTT
 #include "conf_task.hpp"
 #include "device.hpp"				// 设备
+#include "app_module.hpp"				// 功能模块
 
 LOG_MODULE_REGISTER(infantry_up_test, LOG_LEVEL_INF);
 
@@ -17,6 +18,7 @@ int main()
 		// 停止系统，避免运行任务，同时输出报错地方
 		k_panic(); 
 	}
+	AppModule_Init();
 	breeze::InitProcess();
 	while (1)
 	{
