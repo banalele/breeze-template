@@ -22,6 +22,7 @@ void StartUpdateTask(void *arg1, void *arg2, void *arg3)
     LOG_INF("Update Task started");
     while (true)
     {
+        imu_dev.InTick();
         k_sleep(K_MSEC(1));
     }
 }

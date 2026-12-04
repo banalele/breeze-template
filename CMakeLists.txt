@@ -37,12 +37,14 @@ target_sources(app PRIVATE
     src/TaskLayer/all_task.cpp
     src/TaskLayer/conf_task.cpp
     src/DeviceLayer/device.cpp
+    src/DeviceLayer/imu.cpp
     src/DeviceLayer/iwdg.c
     src/DeviceLayer/rtt.c
 )
 # 添加头文件路径
 target_include_directories(app PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/algo/include   # algo 算法库头文件（robotpilots/algorithm/*.hpp）
+    ${CMAKE_CURRENT_LIST_DIR}/breeze-modules/modules/models/inc # 设备数据模型头文件
     src/DeviceLayer                 # 设备层头文件（如 device.hpp）
     src/TaskLayer                   # 任务层头文件（如 conf_task.hpp）
     src/ConfigLayer                 # 配置层头文件（如 rp_device_config.h）
