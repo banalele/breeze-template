@@ -4,7 +4,7 @@
     remote: remote0 {
         status = "okay";
         compatible = "rp,remote";
-        uart = <&uart5>;
+        uart = <&uart8>;
     };
     aliases {
         remote0 = &remote;
@@ -37,7 +37,205 @@
         can-bus = <&fdcan2>;
         label = "can_rx_mgr2";
     };
+    can_tx_mgr3: can_tx_mgr3{
+        compatible = "rp,can-tx-manager";
+        status = "okay";
+        can-bus = <&fdcan3>;
+        label = "can_tx_mgr3";
+    };
 
+    can_rx_mgr3: can_rx_mgr3 {
+        compatible = "rp,can-rx-manager";
+        status = "okay";
+        can-bus = <&fdcan3>;
+        label = "can_rx_mgr3";
+    };
+   chassis_LF:motor1{
+        compatible = "rp,dji-can-motor";
+        status = "okay";
+        can-bus = <&fdcan1>;
+        rx-manager = <&can_rx_mgr1>;
+        tx-manager = <&can_tx_mgr1>;
+        tx-id = <0x200>;
+        rx-id = <0x201>;
+        motor-type = "M3508";
+        label = "chassis_lf";
+        control-mode = "torque";
+        Tx-feq = <500>;
+        motor-encoder = <8192>;
+        motor-transmission-ratio = <16>;//268:17
+    };
+
+    chassis_LB:motor2{
+        compatible = "rp,dji-can-motor";
+        status = "okay";
+        can-bus = <&fdcan1>;
+        rx-manager = <&can_rx_mgr1>;
+        tx-manager = <&can_tx_mgr1>;
+        tx-id = <0x200>;
+        rx-id = <0x204>;
+        motor-type = "M3508";
+        label = "chassis_lb";
+        control-mode = "torque";
+        Tx-feq = <500>;
+        motor-encoder = <8192>;
+        motor-transmission-ratio = <16>;
+    };
+
+    chassis_RB:motor3{
+        compatible = "rp,dji-can-motor";
+        status = "okay";
+        can-bus = <&fdcan1>;
+        rx-manager = <&can_rx_mgr1>;
+        tx-manager = <&can_tx_mgr1>;
+        tx-id = <0x200>;
+        rx-id = <0x202>;
+        motor-type = "M3508";
+        label = "chassis_rb";
+        control-mode = "torque";
+        Tx-feq = <500>;
+        motor-encoder = <8192>;
+        motor-transmission-ratio = <16>;
+    };
+
+    chassis_RF:motor4{
+        compatible = "rp,dji-can-motor";
+        status = "okay";
+        can-bus = <&fdcan1>;
+        rx-manager = <&can_rx_mgr1>;
+        tx-manager = <&can_tx_mgr1>;
+        tx-id = <0x200>;
+        rx-id = <0x203>;
+        motor-type = "M3508";
+        label = "chassis_rf";
+        control-mode = "torque";
+        Tx-feq = <500>;
+        motor-encoder = <8192>;
+        motor-transmission-ratio = <16>;
+    };
+
+    yaw_big:motor5{
+        compatible = "rp,dm-can-motor";
+        status = "okay";
+        can-bus = <&fdcan1>;
+        rx-manager = <&can_rx_mgr1>;
+        tx-manager = <&can_tx_mgr1>;
+        tx-id = <0x02>;
+        rx-id = <0x22>;
+        motor-type = "DM43";
+        label = "yaw_big";
+        control-mode = "MIT";
+        Tx-feq = <500>;
+        motor-encoder = <65535>;
+        motor-transmission-ratio = <1>;
+        vel-max = <30000>;          // 这里的整数都要除以1000才是实际的上限，必须与上位机的值对应
+        tq-max = <10000>;
+        pos-max = <3141>;
+        mit-params-limit = <500000 0 5000 0>;
+    };
+    dial_motor:lk_motor6{
+        compatible = "rp,lk-can-motor";
+        status = "okay";
+        can-bus = <&fdcan3>;
+        rx-manager = <&can_rx_mgr3>;
+        tx-manager = <&can_tx_mgr3>;
+        tx-id = <0x141>;
+        rx-id = <0x141>;
+        motor-type = "MG";
+        label = "dial_motor";
+        control-mode = "single_control";
+        Tx-feq = <500>;
+        motor-encoder = <65532>;
+        motor-transmission-ratio = <1>;     //减速比在拨盘处已经被包含，拨盘电机不需要再设置减速比
+    };
+    shoot_L:motor7{
+        compatible = "rp,dji-can-motor";
+        status = "okay";
+        can-bus = <&fdcan3>;
+        rx-manager = <&can_rx_mgr3>;
+        tx-manager = <&can_tx_mgr3>;
+        tx-id = <0x200>;
+        rx-id = <0x202>;
+        motor-type = "M3508";
+        label = "shoot_l";
+        control-mode = "torque";
+        Tx-feq = <500>;
+        motor-encoder = <8192>;
+        motor-transmission-ratio = <1>;
+    };
+
+    shoot_R:motor8{
+        compatible = "rp,dji-can-motor";
+        status = "okay";
+        can-bus = <&fdcan3>;
+        rx-manager = <&can_rx_mgr3>;
+        tx-manager = <&can_tx_mgr3>;
+        tx-id = <0x200>;
+        rx-id = <0x201>;
+        motor-type = "M3508";
+        label = "shoot_r";
+        control-mode = "torque";
+        Tx-feq = <500>;
+        motor-encoder = <8192>;
+        motor-transmission-ratio = <1>;
+    };
+    pitch_big:motor9{
+        compatible = "rp,dm-can-motor";
+        status = "okay";
+        can-bus = <&fdcan2>;
+        rx-manager = <&can_rx_mgr2>;
+        tx-manager = <&can_tx_mgr2>;
+        tx-id = <0x03>;
+        rx-id = <0x33>;
+        motor-type = "DM43";
+        label = "pitch_big";
+        control-mode = "MIT";
+        Tx-feq = <500>;
+        motor-encoder = <65535>;
+        motor-transmission-ratio = <1>;
+        vel-max = <30000>;          // 这里的整数都要除以1000才是实际的上限，必须与上位机的值对应
+        tq-max = <10000>;
+        pos-max = <3141>;
+        mit-params-limit = <500000 0 5000 0>;
+    };
+    pitch_small:motor10{
+        compatible = "rp,dm-can-motor";
+        status = "okay";
+        can-bus = <&fdcan2>;
+        rx-manager = <&can_rx_mgr2>;
+        tx-manager = <&can_tx_mgr2>;
+        tx-id = <0x01>;
+        rx-id = <0x11>;
+        motor-type = "DM43";
+        label = "pitch_small";
+        control-mode = "MIT";
+        Tx-feq = <500>;
+        motor-encoder = <65535>;
+        motor-transmission-ratio = <1>;
+        vel-max = <30000>;          // 这里的整数都要除以1000才是实际的上限，必须与上位机的值对应
+        tq-max = <10000>;
+        pos-max = <3141>;
+        mit-params-limit = <500000 0 5000 0>;
+    };
+    yaw_small:motor11{
+        compatible = "rp,dm-can-motor";
+        status = "okay";
+        can-bus = <&fdcan2>;
+        rx-manager = <&can_rx_mgr2>;
+        tx-manager = <&can_tx_mgr2>;
+        tx-id = <0x04>;
+        rx-id = <0x44>;
+        motor-type = "DM43";
+        label = "yaw_small";
+        control-mode = "MIT";
+        Tx-feq = <500>;
+        motor-encoder = <65535>;
+        motor-transmission-ratio = <1>;
+        vel-max = <30000>;          // 这里的整数都要除以1000才是实际的上限，必须与上位机的值对应
+        tq-max = <10000>;
+        pos-max = <3141>;
+        mit-params-limit = <500000 0 5000 0>;
+    };
 };
 
 / {
