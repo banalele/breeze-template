@@ -18,7 +18,7 @@ ramen::FrameProvider<2048> sensorFrame{
 
 /* 调试用全局反馈，可在调试器中直接观察；索引对应 device::MotorIndex。 */
 breeze::device::MotorFeedback motor_feedback[breeze::device::MOTOR_COUNT]{};
-
+rc_sensor_t remote_report{};
 void StartSystemUpdateTask(void *arg1, void *arg2, void *arg3)
 {
     LOG_INF("System Task started");
@@ -71,8 +71,8 @@ void StartMonitorTask(void *arg1, void *arg2, void *arg3)
     while (true)
     {
         const auto imu_report = Device_ImuReadAngular();
-        
-		// 发送数据
+        remote_read(remote_dev, &remote_report);
+        // 发送数据
         float vofa_data[] = {
             (float)k_uptime_get_32() / 1000.0f,
 			imu_report.Yaw.Value,
