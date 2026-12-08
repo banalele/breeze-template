@@ -1,13 +1,14 @@
 /* This file will automatic applyed when using damiao_mc02 board */
 
 / {
-    remote: remote0 {
+    remote_vt13: remote0 {
         status = "okay";
-        compatible = "rp,remote";
+        compatible = "rp,vt13-remote";
         uart = <&uart8>;
+        label = "remote_vt13";
     };
     aliases {
-        remote0 = &remote;
+        remote0 = &remote_vt13;
     };
 
     can_rx_mgr1: can_rx_mgr1 {
@@ -263,5 +264,11 @@
 };
 
 &usart10 {
+    /*yaw_small_imu*/
 	current-speed = <2000000>;
+};
+
+&uart8 {
+	/* VT13 protocol: 921600 baud, 8 data bits, no parity, 1 stop bit. */
+	current-speed = <921600>;
 };
