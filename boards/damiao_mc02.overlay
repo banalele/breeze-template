@@ -271,4 +271,12 @@
 &uart8 {
 	/* VT13 protocol: 921600 baud, 8 data bits, no parity, 1 stop bit. */
 	current-speed = <921600>;
+	/* 遥控器驱动走 UART 异步 API，接收必须由 DMA 搬运。板级 DTS 的 uart8
+	 * 没有 dmas，uart_stm32_async_rx_enable() 会直接返回 -ENODEV，
+	 * remote_init() 随之失败，device_is_ready(remote_dev) 永远为 false。
+	 * 请求号取自 STM32H723 DMAMUX1：UART8_RX=81、UART8_TX=82。
+	 * 通道 0/2 是 DMA1 上未被 SPI2/USART1/UART5/USART10 占用的流。 */
+	dmas = <&dmamux1 2 82 STM32_DMA_PERIPH_TX>,
+	       <&dmamux1 0 81 STM32_DMA_PERIPH_RX>;
+	dma-names = "tx", "rx";
 };
