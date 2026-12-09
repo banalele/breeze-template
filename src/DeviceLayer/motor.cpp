@@ -161,6 +161,7 @@ int Motor::ClearError()
 int Motor::SetOutput(float value)
 {
 	int ret = -ENOTSUP; // 未知协议时的默认返回值
+	value *= Config.Conversion.Direction;
 
 	if (Config.Type == MotorType::Dji)
 	{
@@ -169,17 +170,16 @@ int Motor::SetOutput(float value)
 	}
 	else if (Config.Type == MotorType::Lk)
 	{
+		value = std::clamp(value, -Config.Conversion.MaxOutput.Value, Config.Conversion.MaxOutput.Value);
 		const auto raw = static_cast<std::int16_t>(value);
 		if (Config.LkMode == LkControlMode::Single)
 		{
 			/* 单电机模式: 0xA1 闭环力矩, 不能用通用 0x280 */
-			value = std::clamp(value, -Config.Conversion.MaxOutput.Value, Config.Conversion.MaxOutput.Value);
 			ret = Lk()->single_closedloop_control(Config.Dev, raw);
 		}
 		else
 		{
 			/* 多电机模式: 广播帧 0x280 */
-			value = std::clamp(value, -Config.Conversion.MaxOutput.Value, Config.Conversion.MaxOutput.Value);
 			ret = motor_torque_control(Config.Dev, raw);
 		}
 	}
@@ -306,6 +306,7 @@ void Motor::ReadInto(MotorFeedback &out)
 	}
 
 	const smotor_receive_data_t *rx = get_motor_rxdata(Config.Dev);
+	const float dir = Config.Conversion.Direction;
 
 	out.Encoder = static_cast<std::uint16_t>(rx->encoder);
 
@@ -318,8 +319,8 @@ void Motor::ReadInto(MotorFeedback &out)
 	{
 		/* 转子 rpm -> 输出轴 度/秒 */
 		out.Position = encoderDeg;
-		out.Speed = static_cast<float>(rx->speed) * 6.0f / Config.GearRatio;
-		out.Current = static_cast<float>(rx->iq);
+		out.Speed = static_cast<float>(rx->speed) * 6.0f / Config.GearRatio * dir;
+		out.Current = static_cast<float>(rx->iq) * dir;
 		out.Temperature = static_cast<float>(rx->specific_data.m3508.temp);
 		break;
 	}
@@ -329,10 +330,10 @@ void Motor::ReadInto(MotorFeedback &out)
 		/* 转子 1dps/LSB -> 输出轴 度/秒 */
 		/*LK速度回馈都是电机端的，但是有些电机编码值是输出端的，比如4005E,有些则是电机端的（4005）*/
 		out.Position = encoderDeg;
-		out.Speed = static_cast<float>(rx->speed) / Config.GearRatio;
+		out.Speed = static_cast<float>(rx->speed) / Config.GearRatio * dir;
 		if (motor_rx_has(rx, MOTOR_RX_VALID_IQ))
 		{
-			out.Current = static_cast<float>(rx->iq);
+			out.Current = static_cast<float>(rx->iq) * dir;
 		}
 		out.Temperature = static_cast<float>(rx->specific_data.lk.temp);
 		break;
@@ -343,8 +344,8 @@ void Motor::ReadInto(MotorFeedback &out)
 		/* DM 反馈已是输出轴量(rad / rad/s / N·m) */
 		const auto &dm = rx->specific_data.dm;
 		out.Position = dm.pos_real * (180.0f / kPi);
-		out.Speed = dm.vel_real * (180.0f / kPi);
-		out.Current = dm.iq_real;
+		out.Speed = dm.vel_real * (180.0f / kPi) * dir;
+		out.Current = dm.iq_real * dir;
 		out.Temperature = static_cast<float>(dm.motor_temp);
 
 		/* errState: 0x00 失能, 0x01 使能, 0x08 超压, 0x09 欠压, 0x0A 过流,
@@ -353,6 +354,7 @@ void Motor::ReadInto(MotorFeedback &out)
 		 */
 		if (((dm.errState == 0x00) || (dm.errState >= 0x08)) && (dm.errState != _LastDmErrState))
 		{
+			(void)motor_clear_error(Config.Dev);
 			(void)motor_enable(Config.Dev);
 		}
 		_LastDmErrState = dm.errState;
