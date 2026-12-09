@@ -264,7 +264,7 @@
 };
 
 &usart10 {
-    /*yaw_small_imu*/
+    /*headImu*/
 	current-speed = <2000000>;
 };
 
