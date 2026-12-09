@@ -94,7 +94,7 @@ struct OutputScale
 struct MotorConversion
 {
 	OutputScale MaxOutput;  ///< 满量程输出(必填): DJI/LK 为电流(A), DM 为力矩(N·m)
-	float Direction = 1.0f; ///< +1 / -1, 作用于指令与 DM 力矩反馈; 位置/速度反馈不乘方向
+	float Direction = 1.0f; ///< +1 / -1, 统一安装/电角度相反的电机坐标系; 作用于指令与速度/电流反馈, 位置反馈不乘
 };
 
 /**
@@ -127,8 +127,8 @@ struct MotorConfig
 	struct MotorFeedback
 {
 	float Position = 0.0f;     ///< 度, 输出轴单圈位置(绝对编码器值换算, 不含方向; DM 由驱动给出)
-	float Speed = 0.0f;        ///< 度/秒, 输出轴, 不含方向
-	float Current = 0.0f;      ///< 原始电流码, DJI/LK 为 ±16384 / ±2048, DM 为 扭矩(由上位机决定上下限);
+	float Speed = 0.0f;        ///< 度/秒, 输出轴, 已乘方向
+	float Current = 0.0f;      ///< 已乘方向; DJI/LK 为 ±16384 / ±2048 原始电流码, DM 为 扭矩(由上位机决定上下限);
 	float Temperature = 0.0f;  ///< °C
 	std::uint16_t Encoder = 0; ///< 原始单圈编码器
 	bool Online = false;
