@@ -26,8 +26,8 @@ namespace breeze
     ramen::FrameProvider<2048> moduleFrame{
         {.period = K_MSEC(2), .priority = proc_UpdateTaskPriority, .name = "module_tick"}};
 
-    /* 把实际 tick 间隔换算成 ms 送入控制更新。 */
-    ramen::Pushable<k_ticks_t> appDt = [](k_ticks_t ticks)
+    /* 每个控制周期执行一次更新; 控制间隔由底盘模块内部用 k_uptime_delta() 计算。 */
+    ramen::Pushable<> moduleTick = []()
     {
         /* 拉取反馈快照, 供调试器观察。 */
         for (int i = 0; i < device::MOTOR_COUNT; ++i)
@@ -35,7 +35,7 @@ namespace breeze
             device::motor[i].Feedback(motor_feedback[i]);
         }
 
-        appChassis.InTick({.Value = static_cast<float>(k_ticks_to_us_floor64(ticks)) / 1000.0F});
+        appChassis.InTick();
 
         /* 关控时清零放在控制之后, 否则会被本轮推出的力矩覆盖。 */
         bool rcOnline = false;
@@ -55,7 +55,7 @@ namespace breeze
         rc.OutChassisTarget >> chassis_target;
 
         /* 电机反馈、底盘控制与关控清零都在 moduleFrame 线程内串行执行。 */
-        moduleFrame.out_delta >> appDt;
+        moduleFrame.out >> moduleTick;
         moduleFrame.start();
 
         while (true)
