@@ -2,6 +2,7 @@
 #include "zephyr/logging/log.h"
 #include <stdint.h>				// 整型类型
 #include <SEGGER_RTT.h>			// RTT
+#include "appModule.hpp"		// 模块装配
 #include "conf_task.hpp"
 #include "device.hpp"				// 设备
 
@@ -17,6 +18,7 @@ int main()
 		// 停止系统，避免运行任务，同时输出报错地方
 		k_panic(); 
 	}
+	breeze::appModuleInit();
 	breeze::InitProcess();
 	while (1)
 	{

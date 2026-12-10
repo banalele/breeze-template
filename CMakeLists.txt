@@ -49,10 +49,12 @@ target_include_directories(app PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/algo/include   # algo 算法库头文件（robotpilots/algorithm/*.hpp）
     src/DeviceLayer                 # 设备层头文件（如 device.hpp）
     src/TaskLayer                   # 任务层头文件（如 conf_task.hpp）
+    src/ModuleLayer                 # 模块装配头文件（如 appModule.hpp）
     src/ConfigLayer                 # 配置层头文件（如 rp_device_config.h）
 )
 
 target_link_libraries(app PRIVATE
     ramenx
     breeze::module::sensors
+    breeze_module_chassis
 )

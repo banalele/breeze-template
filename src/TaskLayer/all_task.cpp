@@ -1,5 +1,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <ramenx/time.hpp>
+#include "appModule.hpp"		// 模块装配
 #include "conf_task.hpp"
 #include "device.hpp"				// 设备
 
@@ -8,40 +10,65 @@ LOG_MODULE_REGISTER(all_task, LOG_LEVEL_INF);
 namespace breeze
 {
 
-
-/* 调试用全局反馈，可在调试器中直接观察；索引对应 device::MotorIndex。 */
-breeze::device::MotorFeedback motor_feedback[breeze::device::MOTOR_COUNT]{};
-rc_sensor_t remote_report{};
-/* 调试用: 最近一次遥控器下达的底盘目标, 可在调试器中直接观察。 */
-breeze::device::ChassisTarget chassis_target{};
-ramen::Pushable<breeze::device::ChassisTarget> chassis_target_pusher = [](const breeze::device::ChassisTarget& target) {
-    chassis_target = target;
-};
-
-void StartSystemUpdateTask(void *arg1, void *arg2, void *arg3)
-{
-    rc.OutChassisTarget >> chassis_target_pusher;
-    while (true)
+    // debug的全局都chassis_target用下划线加小写
+    rc_sensor_t remote_report{};
+    /* 调试用: 最近一次遥控器下达的底盘目标, 可在调试器中直接观察。 */
+    breeze::models::ChassisCmd chassis_target_debug{};
+    device::MotorFeedback motor_feedback[device::MOTOR_COUNT]{};
+    ramen::Pushable<breeze::models::ChassisCmd> chassis_target = [](const breeze::models::ChassisCmd &target)
     {
-        k_sleep(K_MSEC(1));
-    }
+        chassis_target_debug = target;
+    };
+
+    namespace
+    {
+    /* 2 ms 周期驱动底盘控制; 控制在 moduleFrame 的 workqueue 上下文执行。 */
+    ramen::FrameProvider<2048> moduleFrame{
+        {.period = K_MSEC(2), .priority = proc_UpdateTaskPriority, .name = "module_tick"}};
+
+    /* 把实际 tick 间隔换算成 ms 送入控制更新。 */
+    ramen::Pushable<k_ticks_t> appDt = [](k_ticks_t ticks)
+    {
+        /* 拉取反馈快照, 供调试器观察。 */
+        for (int i = 0; i < device::MOTOR_COUNT; ++i)
+        {
+            device::motor[i].Feedback(motor_feedback[i]);
+        }
+
+        appChassis.InTick({.Value = static_cast<float>(k_ticks_to_us_floor64(ticks)) / 1000.0F});
+
+        /* 关控时清零放在控制之后, 否则会被本轮推出的力矩覆盖。 */
+        bool rcOnline = false;
+        rc.OutOnline(rcOnline);
+        if (!rcOnline)
+        {
+            for (int i = 0; i < device::MOTOR_COUNT; ++i)
+            {
+                device::motor[i].SetOutput(0.0F);
+            }
+        }
+    };
+    } // namespace
+
+    void StartSystemUpdateTask(void *arg1, void *arg2, void *arg3)
+    {
+        rc.OutChassisTarget >> chassis_target;
+
+        /* 电机反馈、底盘控制与关控清零都在 moduleFrame 线程内串行执行。 */
+        moduleFrame.out_delta >> appDt;
+        moduleFrame.start();
+
+        while (true)
+        {
+            k_sleep(K_MSEC(1));
+        }
 }
 
 void StartUpdateTask(void *arg1, void *arg2, void *arg3)
 {
-
-
     while (true)
     {
-        /* 逐个拉取全局电机反馈，供调试器和 VOFA+ 使用。 */
-        for (int i = 0; i < breeze::device::MOTOR_COUNT; ++i)
-        {
-            breeze::device::motor[i].Feedback(motor_feedback[i]);
-        }
-        for (int i = 0; i < breeze::device::MOTOR_COUNT; ++i)
-        {
-            breeze::device::motor[i].SetOutput(0);
-        }
+        /* 电机反馈、底盘控制与关控清零都在 moduleFrame(module_tick) 线程内串行执行, 这里只保留 1 ms 节拍。 */
         k_sleep(K_MSEC(1));
     }
 }
