@@ -22,11 +22,11 @@ namespace
 Motor motor[MOTOR_COUNT] = {
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_lf)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = 1.0f},
+		.Conversion = {.MaxOutput = 16384.0f, .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_lb)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = 1.0f},
+		.Conversion = {.MaxOutput = 16384.0f, .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_rb)),
@@ -38,7 +38,7 @@ Motor motor[MOTOR_COUNT] = {
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(yaw_big)),
-		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(yaw_big)), .Direction = 1.0f},
+		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(yaw_big)), .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(dial_motor)),
@@ -51,7 +51,7 @@ Motor motor[MOTOR_COUNT] = {
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(shoot_r)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = 1.0f},
+		.Conversion = {.MaxOutput = 16384.0f, .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(pitch_big)),
@@ -59,7 +59,7 @@ Motor motor[MOTOR_COUNT] = {
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(pitch_small)),
-		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(pitch_small)), .Direction = 1.0f},
+		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(pitch_small)), .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(yaw_small)),
