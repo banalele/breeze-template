@@ -25,7 +25,8 @@ constexpr float EncoderToDegrees(std::int32_t encoder, float countsPerRev, float
 
 Motor::Motor(const MotorConfig &config)
     : Config(config),
-      Feedback([this](MotorFeedback &out) { ReadInto(out); })
+      Feedback([this](MotorFeedback &out) { ReadInto(out); }),
+      Torque([this](float value) { (void)SetOutput(value); })
 {
 }
 
@@ -310,8 +311,8 @@ void Motor::ReadInto(MotorFeedback &out)
 
 	out.Encoder = static_cast<std::uint16_t>(rx->encoder);
 
-	/* DJI/LK 反馈是转子绝对编码器值, 直接换成输出轴单圈角度, 不乘方向 */
-	const float encoderDeg = EncoderToDegrees(rx->encoder, Config.EncoderCounts, Config.GearRatio);
+	/* DJI/LK 反馈是转子绝对编码器值, 直接换成输出轴单圈角度, 乘方向 */
+	const float encoderDeg = EncoderToDegrees(rx->encoder, Config.EncoderCounts, Config.GearRatio) * dir;
 
 	switch (Config.Type)
 	{

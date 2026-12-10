@@ -200,6 +200,12 @@ public:
 	 */
 	ramen::Pullable<MotorFeedback> Feedback;
 
+	/**
+	 * @brief 扭矩输入, 可直接接模块的力矩输出
+	 * @note 量纲与 SetOutput 一致: DJI/LK 为协议原始码, DM 为力矩(N·m).
+	 */
+	ramen::Pushable<float> Torque;
+
 private:
 	void ReadInto(MotorFeedback &out);
 	bool Stuck = false; ///< 堵转状态, 最近一次反馈的判定结果

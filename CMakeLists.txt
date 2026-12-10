@@ -13,6 +13,7 @@ list(APPEND ZEPHYR_EXTRA_MODULES
     ${CMAKE_CURRENT_LIST_DIR}/algo
     ${CMAKE_CURRENT_LIST_DIR}/ramenx
     ${CMAKE_CURRENT_LIST_DIR}/breeze-modules
+    ${CMAKE_CURRENT_LIST_DIR}/../../breeze
 )
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
@@ -37,6 +38,9 @@ target_sources(app PRIVATE
     src/TaskLayer/all_task.cpp
     src/TaskLayer/conf_task.cpp
     src/DeviceLayer/device.cpp
+    src/DeviceLayer/rc.cpp
+    src/DeviceLayer/device_motor.cpp
+    src/DeviceLayer/motor.cpp
     src/DeviceLayer/iwdg.c
     src/DeviceLayer/rtt.c
 )
@@ -48,4 +52,7 @@ target_include_directories(app PRIVATE
     src/ConfigLayer                 # 配置层头文件（如 rp_device_config.h）
 )
 
-target_link_libraries(app PRIVATE ramenx)
+target_link_libraries(app PRIVATE
+    ramenx
+    breeze::module::sensors
+)
