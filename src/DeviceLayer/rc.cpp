@@ -35,20 +35,24 @@ struct Rc::Impl
 		return online;
 	}
 
-	void Tick(Rc& rc)
+	void InTick(Rc& rc)
 	{
 		if (!ReadSnapshot())
 		{
-			rc.OutChassisTarget(ChassisTarget{});
+			rc.OutChassisTarget(models::ChassisCmd{});
 			return;
 		}
 
 		const auto& info = Snapshot.info;
 		rc.OutChassisTarget(
-		    ChassisTarget{
-		        .vx = ScaleChannel(info.ch2, Config.MaxLinearSpeed),
-		        .vy = ScaleChannel(info.ch3, Config.MaxLinearSpeed),
-		        .cycle = ScaleChannel(info.ch0, Config.MaxCycleSpeed),
+		    models::ChassisCmd{
+		        // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
+		        .Speed = {
+		            .X = {.Value = ScaleChannel(info.ch3, Config.MaxLinearSpeed)},
+		            .Y = {.Value = ScaleChannel(info.ch2, Config.MaxLinearSpeed)},
+		        },
+		        // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
+		        .Cycle = {.Value = -ScaleChannel(info.ch0, Config.MaxCycleSpeed)},
 		    }
 		);
 	}
@@ -57,7 +61,7 @@ struct Rc::Impl
 Rc::Rc(const struct device* remote) : Rc(remote, Param{}) {}
 
 Rc::Rc(const struct device* remote, const Param& param)
-    : InTick([this]() { _impl.Tick(*this); }),
+    : InTick([this]() { _impl.InTick(*this); }),
       OutOnline([this](bool& out) { out = _impl.Online.load(std::memory_order_relaxed); }),
       _impl(*new (_storage) Impl{.Remote = remote, .Config = param})
 {

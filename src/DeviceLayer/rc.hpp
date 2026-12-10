@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "target.hpp"
+#include <breeze/models/control.hpp>
 
 #include <cstddef>
 #include <ramen.hpp>
@@ -29,9 +29,9 @@ public:
 	struct Param
 	{
 		/// 摇杆满量程 (±660) 对应的线速度, 单位 m/s.
-		float MaxLinearSpeed = 10.0F;
+		float MaxLinearSpeed = 3.0F;
 		/// 右摇杆满量程 (±660) 对应的自转速度, 单位 deg/s.
-		float MaxCycleSpeed = 360.0F;
+		float MaxCycleSpeed = 540.0F;
 	};
 
 	/**
@@ -46,7 +46,7 @@ public:
 	 * @brief 底盘速度目标.
 	 * @note 离线或数据无效时发布全零目标.
 	 */
-	ramen::Pusher<ChassisTarget> OutChassisTarget;
+	ramen::Pusher<models::ChassisCmd> OutChassisTarget;
 
 	/**
 	 * @brief 构造遥控器输入.
