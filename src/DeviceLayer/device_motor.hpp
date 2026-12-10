@@ -3,13 +3,9 @@
 #include "motor.hpp"
 
 /**
- * @brief 初始化设备树中声明的全部 CAN 电机。
- *
- * 电机的 CAN 总线、收发 ID、编码器和减速比由设备树提供；协议相关的
- * 统一换算参数在 device_motor.cpp 中按电机类型补齐。
+ * @brief 电机索引.
+ * @note 模板只声明实例, 具体实例由应用按自己的设备树与配置定义.
  */
-int Motor_Init(void);
-
 namespace breeze::device
 {
 

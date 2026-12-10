@@ -3,7 +3,6 @@
 #include <zephyr/kernel.h>
 #include "device.hpp"
 #include "conf_task.hpp"
-#include "device_motor.hpp"
 #include <breeze/sensors/imu.hpp>
 #include <drivers/remote.h>
 #include <ramenx/time.hpp>
@@ -67,13 +66,6 @@ int Device_Init(void)
     if (ret != 0)
     {
         LOG_ERR("IWDG_Init failed with error code: %d", ret);
-        return ret;
-    }
-
-    ret = Motor_Init();
-    if (ret != 0)
-    {
-        LOG_ERR("Motor_Init failed with error code: %d", ret);
         return ret;
     }
 

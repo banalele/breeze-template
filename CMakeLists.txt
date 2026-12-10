@@ -39,7 +39,6 @@ target_sources(app PRIVATE
     src/TaskLayer/conf_task.cpp
     src/DeviceLayer/device.cpp
     src/DeviceLayer/rc.cpp
-    src/DeviceLayer/device_motor.cpp
     src/DeviceLayer/motor.cpp
     src/DeviceLayer/iwdg.c
     src/DeviceLayer/rtt.c
