@@ -26,7 +26,8 @@ constexpr float EncoderToDegrees(std::int32_t encoder, float countsPerRev, float
 Motor::Motor(const MotorConfig &config)
     : Config(config),
       Feedback([this](MotorFeedback &out) { ReadInto(out); }),
-      Torque([this](float value) { (void)SetOutput(value); })
+      Torque([this](float value) { (void)SetOutput(value); }),
+      Control([this](const models::MotorControl &command) { (void)ApplyTorque(command); })
 {
 }
 
@@ -153,6 +154,20 @@ int Motor::Disable()
 int Motor::ClearError()
 {
 	return motor_clear_error(Config.Dev);
+}
+
+/**
+ * @brief 模块层扭矩指令 -> SetOutput
+ * @note 组合控制中只用 MotorControl 的力矩变体, 其余变体返回 -ENOTSUP.
+ */
+int Motor::ApplyTorque(const models::MotorControl &command)
+{
+	if (const auto *torque = command.Torque())
+	{
+		return SetOutput(torque->Value);
+	}
+
+	return -ENOTSUP;
 }
 
 
@@ -386,3 +401,4 @@ void Motor::ReadInto(MotorFeedback &out)
 }
 
 } // namespace breeze::device
+
