@@ -15,7 +15,8 @@ namespace breeze
     /* 调试用: 最近一次遥控器下达的底盘目标, 可在调试器中直接观察。 */
     breeze::models::ChassisCmd chassis_target_debug{};
     device::MotorFeedback motor_feedback[device::MOTOR_COUNT]{};
-    ramen::Pushable<breeze::models::ChassisCmd> chassis_target = [](const breeze::models::ChassisCmd &target)
+    ramen::Pushable<breeze::models::ChassisCmd, breeze::models::Workstate> chassis_target =
+        [](const breeze::models::ChassisCmd &target, const breeze::models::Workstate &)
     {
         chassis_target_debug = target;
     };

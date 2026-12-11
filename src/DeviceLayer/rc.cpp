@@ -39,7 +39,7 @@ struct Rc::Impl
 	{
 		if (!ReadSnapshot())
 		{
-			rc.OutChassisTarget(models::ChassisCmd{});
+			rc.OutChassisTarget(models::ChassisCmd{}, models::Workstate::Offline);
 			return;
 		}
 
@@ -53,7 +53,8 @@ struct Rc::Impl
 		        },
 		        // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
 		        .Cycle = {.Value = -ScaleChannel(info.ch0, Config.MaxCycleSpeed)},
-		    }
+		    },
+		    models::Workstate::Online
 		);
 	}
 };

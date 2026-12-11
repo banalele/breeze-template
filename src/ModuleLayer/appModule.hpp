@@ -100,10 +100,10 @@ inline void appModuleInit()
     appChassis.RightBehindReport >> appRbReport.out;
 
     /* 底盘力矩 -> 电机. */
-    appChassis.LeftFrontTorque >> device::motor[device::CHASSIS_LF].Torque;
-    appChassis.LeftBehindTorque >> device::motor[device::CHASSIS_LB].Torque;
-    appChassis.RightFrontTorque >> device::motor[device::CHASSIS_RF].Torque;
-    appChassis.RightBehindTorque >> device::motor[device::CHASSIS_RB].Torque;
+    appChassis.LeftFrontTorque >> device::motor[device::CHASSIS_LF].Control;
+    appChassis.LeftBehindTorque >> device::motor[device::CHASSIS_LB].Control;
+    appChassis.RightFrontTorque >> device::motor[device::CHASSIS_RF].Control;
+    appChassis.RightBehindTorque >> device::motor[device::CHASSIS_RB].Control;
 }
 
 } // namespace breeze

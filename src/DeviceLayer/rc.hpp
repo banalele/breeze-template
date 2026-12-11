@@ -43,10 +43,10 @@ public:
 	 */
 	ramen::Pullable<bool> OutOnline;
 	/**
-	 * @brief 底盘速度目标.
-	 * @note 离线或数据无效时发布全零目标.
+	 * @brief 底盘速度目标, 附带遥控器在线状态.
+	 * @note 离线或数据无效时发布全零目标与 Workstate::Offline.
 	 */
-	ramen::Pusher<models::ChassisCmd> OutChassisTarget;
+	ramen::Pusher<models::ChassisCmd, models::Workstate> OutChassisTarget;
 
 	/**
 	 * @brief 构造遥控器输入.
