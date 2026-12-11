@@ -43,7 +43,7 @@ struct Rc::Impl
 		// 	return;
 		// }
 
-		// const auto& info = Snapshot.info;
+		const auto& info = Snapshot.info;
 		// rc.OutChassisTarget(
 		//     models::ChassisCmd{
 		//         // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
