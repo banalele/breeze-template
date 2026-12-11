@@ -1,12 +1,12 @@
 #pragma once
 #include "rtt.h"
 #include "iwdg.h"
-#include "device_motor.hpp"
-#include "rc.hpp"
 #include <breeze/models/device.hpp>
 #include "atom_imu.hpp"
 #include <breeze/sensors/imu.hpp>
 #include <drivers/remote.h>
+#include "rc.hpp"
+#include "device_motor.hpp"
 
 int Device_Init(void);
 
