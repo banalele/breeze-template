@@ -37,24 +37,24 @@ struct Rc::Impl
 
 	void InTick(Rc& rc)
 	{
-		if (!ReadSnapshot())
-		{
-			rc.OutChassisTarget(models::ChassisCmd{});
-			return;
-		}
+		// if (!ReadSnapshot())
+		// {
+		// 	rc.OutChassisTarget(models::ChassisCmd{});
+		// 	return;
+		// }
 
 		const auto& info = Snapshot.info;
-		rc.OutChassisTarget(
-		    models::ChassisCmd{
-		        // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
-		        .Speed = {
-		            .X = {.Value = ScaleChannel(info.ch3, Config.MaxLinearSpeed)},
-		            .Y = {.Value = ScaleChannel(info.ch2, Config.MaxLinearSpeed)},
-		        },
-		        // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
-		        .Cycle = {.Value = -ScaleChannel(info.ch0, Config.MaxCycleSpeed)},
-		    }
-		);
+		// rc.OutChassisTarget(
+		//     models::ChassisCmd{
+		//         // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
+		//         .Speed = {
+		//             .X = {.Value = ScaleChannel(info.ch3, Config.MaxLinearSpeed)},
+		//             .Y = {.Value = ScaleChannel(info.ch2, Config.MaxLinearSpeed)},
+		//         },
+		//         // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
+		//         .Cycle = {.Value = -ScaleChannel(info.ch0, Config.MaxCycleSpeed)},
+		//     }
+		// );
 	}
 };
 

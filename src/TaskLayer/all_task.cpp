@@ -12,15 +12,10 @@ namespace breeze
 /* 调试用全局反馈，可在调试器中直接观察；索引对应 device::MotorIndex。 */
 breeze::device::MotorFeedback motor_feedback[breeze::device::MOTOR_COUNT]{};
 rc_sensor_t remote_report{};
-/* 调试用: 最近一次遥控器下达的底盘目标, 可在调试器中直接观察。 */
-breeze::device::ChassisTarget chassis_target{};
-ramen::Pushable<breeze::device::ChassisTarget> chassis_target_pusher = [](const breeze::device::ChassisTarget& target) {
-    chassis_target = target;
-};
+
 
 void StartSystemUpdateTask(void *arg1, void *arg2, void *arg3)
 {
-    rc.OutChassisTarget >> chassis_target_pusher;
     while (true)
     {
         k_sleep(K_MSEC(1));
