@@ -46,7 +46,7 @@ public:
 	 * @brief 底盘速度目标.
 	 * @note 离线或数据无效时发布全零目标.
 	 */
-	ramen::Pusher<models::ChassisCmd> OutChassisTarget;
+	// ramen::Pusher<models::ChassisCmd> OutChassisTarget;
 
 	/**
 	 * @brief 构造遥控器输入.
