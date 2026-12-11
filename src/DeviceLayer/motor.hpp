@@ -5,6 +5,7 @@
  * @note 单位统一在输出轴, 角度制: 位置(度), 速度(度/秒), 力矩(N·m).
  *       GearRatio / EncoderCounts 从驱动 cfg(设备树)自动读取, 不需要手工填写.
  *       PID 参数只保存不执行, 闭环由应用层或电机内部(仅 DM MIT / LK)完成.
+ *       Control 直接使用 breeze::models 类型, 供模块层无转换接线.
  *
  * @copyright Copyright (c) 2026 RobotPilots-SZU.
  * @license SPDX-License-Identifier: Apache-2.0
@@ -17,6 +18,8 @@
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+
+#include <breeze/models/device.hpp>
 
 #include <drivers/bldcm/bldcm.h>
 #include <drivers/bldcm/bldcm_lk.h>
@@ -196,18 +199,25 @@ public:
 	MotorConfig Config;
 
 	/**
-	 * @brief 反馈数据源, 被 pull 时直接从驱动取数
+	 * @brief 设备层反馈数据源, 被 pull 时直接从驱动取数
 	 */
 	ramen::Pullable<MotorFeedback> Feedback;
 
 	/**
-	 * @brief 扭矩输入, 可直接接模块的力矩输出
+	 * @brief 扭矩输入(原始量纲), 与被保留的模块层接口二选一
 	 * @note 量纲与 SetOutput 一致: DJI/LK 为协议原始码, DM 为力矩(N·m).
 	 */
 	ramen::Pushable<float> Torque;
 
+	/**
+	 * @brief 模块层控制输入, 可直接接模块的 MotorControl 推送接口
+	 * @note 只取其中的力矩变体, 换算与 Torque 一致
+	 */
+	ramen::Pushable<models::MotorControl> Control;
+
 private:
 	void ReadInto(MotorFeedback &out);
+	int ApplyTorque(const models::MotorControl &command);
 	bool Stuck = false; ///< 堵转状态, 最近一次反馈的判定结果
 	std::uint32_t _StuckTimeStart = 0;
 	std::uint8_t _LastDmErrState = 0x01; ///< DM 上次错误状态, 初始按使能处理
