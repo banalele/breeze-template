@@ -4,19 +4,20 @@
 #include "device_motor.hpp"
 #include "rc.hpp"
 #include <breeze/models/device.hpp>
+#include "atom_imu.hpp"
 #include <breeze/sensors/imu.hpp>
 #include <drivers/remote.h>
 
 int Device_Init(void);
 
 /* 板级 DTS 中的 BMI088 两个子设备。 */
-extern breeze::sensors::Imu headImu;
+extern breeze::sensors::Imu bodyImu;
+
+/* 头部 IMU: 板级 DTS 的 usart10 上的 ATOM-IMU, 串口中断收数并解包。 */
+extern breeze::sensors::AtomImu headImu;
 
 /* 供周期 FrameProvider 连接的 IMU 更新入口。 */
 extern ramen::Pushable<> imu_tick;
-
-/* 调试用: 最近一次 IMU 姿态, 每个传感器帧刷新, 可在调试器/Live Watch 中直接观察。 */
-extern breeze::models::ImuAngularReport imu_report;
 
 /* VT13 遥控器输入，由 rcFrame 周期驱动。 */
 extern breeze::device::Rc rc;

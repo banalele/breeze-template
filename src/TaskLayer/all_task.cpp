@@ -11,17 +11,14 @@ namespace breeze
 
 /* 调试用全局反馈，可在调试器中直接观察。 */
 rc_sensor_t remote_report{};
-/* 调试用: 最近一次遥控器下达的底盘目标, 可在调试器中直接观察。 */
-breeze::models::ChassisCmd chassis_target{};
-ramen::Pushable<breeze::models::ChassisCmd> chassis_target_pusher = [](const breeze::models::ChassisCmd& target) {
-    chassis_target = target;
-};
+/* 调试用: 最近一次机体 IMU 姿态, 每个系统帧刷新。 */
+breeze::models::ImuAngularReport head_imu_report{};
 
 void StartSystemUpdateTask(void *arg1, void *arg2, void *arg3)
 {
-    rc.OutChassisTarget >> chassis_target_pusher;
     while (true)
     {
+        headImu.OutAngular(head_imu_report);
         k_sleep(K_MSEC(1));
     }
 }
