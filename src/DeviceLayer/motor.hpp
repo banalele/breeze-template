@@ -129,7 +129,7 @@ struct MotorConfig
 */
 	struct MotorFeedback
 {
-	float Position = 0.0f;     ///< 度, 输出轴单圈位置(绝对编码器值换算, 不含方向; DM 由驱动给出)
+	float Position = 0.0f;     ///< 度, 输出轴单圈位置(绝对编码器值换算, 已乘方向)
 	float Speed = 0.0f;        ///< 度/秒, 输出轴, 已乘方向
 	float Current = 0.0f;      ///< 已乘方向; DJI/LK 为 ±16384 / ±2048 原始电流码, DM 为 扭矩(由上位机决定上下限);
 	float Temperature = 0.0f;  ///< °C
