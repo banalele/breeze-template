@@ -9,14 +9,24 @@
 #pragma once
 
 #include <breeze/models/control.hpp>
+#include <breeze/models/device.hpp>
 
 #include <cstddef>
 #include <ramen.hpp>
 #include <zephyr/device.h>
 
+#include "device_motor.hpp"
+
 namespace breeze::device
 {
 
+constexpr float CHANNEL_LIMIT = 660.0F;
+/* 云台 Gyro 模式每周期最大步进, 单位: 度. */
+constexpr float YAW_STEP = 0.5F;
+constexpr float PITCH_STEP = 0.5F;
+/* 云台水平时陀螺仪安全 Pitch 范围 */
+constexpr float SAFE_IMU_PITCH_MIN = -20.0F;
+constexpr float SAFE_IMU_PITCH_MAX = 50.0F;
 /**
  * @brief 遥控器输入.
  *
@@ -29,9 +39,19 @@ public:
 	struct Param
 	{
 		/// 摇杆满量程 (±660) 对应的线速度, 单位 m/s.
-		float MaxLinearSpeed = 3.0F;
+		float ChassisMaxLinearSpeed = 3.0F;
 		/// 右摇杆满量程 (±660) 对应的自转速度, 单位 deg/s.
-		float MaxCycleSpeed = 540.0F;
+		float ChassisMaxCycleSpeed = 540.0F;
+		float BodyYawZero = -167.0F;
+		float HeadYawZero = 147.0F;
+		float UpPitch = 18.0F;
+		float DownPitch = -120.0F;
+		float HeadPitchDownZero = -53.0F;
+		float HeadPitchUpZero = 17.0F;
+		/// 头部 Pitch 机械上限, 单位 deg.
+		float HeadPitchUpLimit = 66.0F;
+		/// 头部 Pitch 机械下限, 单位 deg.
+		float HeadPitchDownLimit = -4.0F;
 	};
 
 	/**
@@ -46,8 +66,22 @@ public:
 	 * @brief 底盘速度目标.
 	 * @note 离线或数据无效时发布全零目标.
 	 */
-	// ramen::Pusher<models::ChassisCmd> OutChassisTarget;
+	// ramen::Pusher<models::ChassisCmd，models::Workstate> OutChassisTarget;
 
+	ramen::Pusher<models::GimbalCmd> OutGimbalTarget;
+
+	/**
+	 * @brief 电机反馈输入, 按 MotorIndex 数值索引, 在 InTick 中拉取.
+	 */
+	ramen::Puller<MotorFeedback> InMotorFeedback[static_cast<int>(MotorIndex::MOTOR_COUNT)];
+	/**
+	 * @brief 头部 IMU 姿态输入, 在 InTick 中拉取.
+	 */
+	ramen::Puller<models::ImuAngularReport> InHeadImu;
+	/**
+	 * @brief 机身 IMU 姿态输入, 在 InTick 中拉取.
+	 */
+	ramen::Puller<models::ImuAngularReport> InBodyImu;
 	/**
 	 * @brief 构造遥控器输入.
 	 * @param remote 遥控器设备, 可为空; 未就绪时按离线处理.
@@ -62,7 +96,7 @@ public:
 	Rc& operator=(Rc&&) = delete;
 
 private:
-	static constexpr std::size_t IMPL_SIZE = 512;
+	static constexpr std::size_t IMPL_SIZE = 640;
 
 	alignas(std::max_align_t) std::byte _storage[IMPL_SIZE];
 	struct Impl;

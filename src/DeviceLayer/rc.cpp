@@ -4,19 +4,75 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <new>
+#include <utility>
 
 namespace breeze::device
 {
+using models::GimbalCmd;
+using models::GimbalControlMode;
+using models::ImuAngularReport;
+
+/* 调试用: 最近一次拉取的电机反馈, 可在调试器/Live Watch 中直接观察. */
+MotorFeedback motor_feedback[static_cast<int>(MotorIndex::MOTOR_COUNT)]{};
+/* 调试用: 最近一次发布的云台命令, 可在调试器/Live Watch 中直接观察. */
+GimbalCmd gimbal_cmd_debug{};
+/* 调试用: 最近一次拉取的头部 IMU 姿态, 可在调试器/Live Watch 中直接观察. */
+ImuAngularReport head_imu_report{};
+
 namespace
 {
-constexpr float CHANNEL_LIMIT = 660.0F;
+
+
+template <typename T>
+constexpr bool Near(T a, T b, T eps)
+{
+	return std::abs(a - b) < eps;
+}
+
+bool OnPressed(std::uint8_t button, bool& last) noexcept
+{
+	const bool pressed = (button != 0);
+	const bool edge = pressed && !last;
+	last = pressed;
+	return edge;
+}
 
 float ScaleChannel(std::int16_t channel, float max) noexcept
 {
 	const float raw = std::clamp(static_cast<float>(channel), -CHANNEL_LIMIT, CHANNEL_LIMIT);
 	return raw / CHANNEL_LIMIT * max;
+}
+
+float WrapYaw(float angle) noexcept
+{
+	angle = std::fmod(angle + 180.0F, 360.0F);
+	if (angle < 0.0F)
+	{
+		angle += 360.0F;
+	}
+	return angle - 180.0F;
+}
+
+std::pair<float, float> DynamicImuPitchLimits(
+	const ImuAngularReport& head_imu,
+	const MotorFeedback& head_pitch_feedback,
+	const Rc::Param& config) noexcept
+{
+	const float head_pitch = head_pitch_feedback.Position;
+	const float dynamic_min =
+		head_imu.Pitch.Value + (config.HeadPitchDownLimit - head_pitch);
+	const float dynamic_max =
+		head_imu.Pitch.Value + (config.HeadPitchUpLimit - head_pitch);
+
+	if (!std::isfinite(dynamic_min) || !std::isfinite(dynamic_max) ||
+		dynamic_min > dynamic_max)
+	{
+		return {SAFE_IMU_PITCH_MIN, SAFE_IMU_PITCH_MAX};
+	}
+	return {dynamic_min, dynamic_max};
 }
 } // namespace
 
@@ -25,6 +81,17 @@ struct Rc::Impl
 	const struct device* Remote{};
 	Param Config{};
 	rc_sensor_t Snapshot{};
+	ImuAngularReport headImuReport{};
+	ImuAngularReport bodyImuReport{};
+	float gyroYawTarget = 0.0F;
+	float gyroPitchTarget = 0.0F;
+	float mecYawTarget = 0.0F;
+	float mecPitchTarget = 0.0F;
+	bool stopEdge = false;
+	bool shutterEdge = false;
+	bool leftButtonEdge = false;
+	bool rightButtonEdge = false;
+	bool thumbwheelEdge[4] = {};
 	std::atomic<bool> Online{false};
 
 	bool ReadSnapshot()
@@ -37,24 +104,201 @@ struct Rc::Impl
 
 	void InTick(Rc& rc)
 	{
-		// if (!ReadSnapshot())
-		// {
-		// 	rc.OutChassisTarget(models::ChassisCmd{});
-		// 	return;
-		// }
+		for (int index = 0; index < static_cast<int>(MotorIndex::MOTOR_COUNT); ++index)
+		{
+			motor_feedback[index] = *rc.InMotorFeedback[index];
+		}
+		headImuReport = *rc.InHeadImu;
+		bodyImuReport = *rc.InBodyImu;
+		head_imu_report = headImuReport;
 
-		const auto& info = Snapshot.info;
-		// rc.OutChassisTarget(
-		//     models::ChassisCmd{
-		//         // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
-		//         .Speed = {
-		//             .X = {.Value = ScaleChannel(info.ch3, Config.MaxLinearSpeed)},
-		//             .Y = {.Value = ScaleChannel(info.ch2, Config.MaxLinearSpeed)},
-		//         },
-		//         // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
-		//         .Cycle = {.Value = -ScaleChannel(info.ch0, Config.MaxCycleSpeed)},
-		//     }
-		// );
+		static GimbalControlMode _last_mode = GimbalControlMode::Sleep;
+		static bool _last_stop = false;
+		static bool _last_shutter = false;
+		static bool _last_thumbwheel[4] = {};
+		static bool _last_left_button = false;
+		static bool _last_right_button = false;
+		GimbalCmd _gimbal_cmd{
+			.Mode = GimbalControlMode::Sleep,
+			.Target = {
+				.Pitch = {.Value = headImuReport.Pitch.Value},
+				.Roll = {.Value = 0.0F},
+				.Yaw = {.Value = headImuReport.Yaw.Value},
+			},
+		};
+
+		//关控保护
+		if (!ReadSnapshot())
+		{
+			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
+			_last_stop = false;
+			_last_shutter = false;
+			for (bool& _last_step : _last_thumbwheel)
+			{
+				_last_step = false;
+			}
+			_last_left_button = false;
+			_last_right_button = false;
+			stopEdge = false;
+			shutterEdge = false;
+			leftButtonEdge = false;
+			rightButtonEdge = false;
+			gimbal_cmd_debug = _gimbal_cmd;
+			rc.OutGimbalTarget(_gimbal_cmd);
+			_last_mode = _gimbal_cmd.Mode;
+			return;
+		}
+
+		//开控
+		const auto& _info = Snapshot.info;
+		_gimbal_cmd.Mode = _last_mode;
+		const bool enteringMechanical = _last_mode == GimbalControlMode::Sleep;
+
+		switch (_last_mode)
+		{
+		case GimbalControlMode::Sleep:
+			_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+			_gimbal_cmd.Target.Pitch.Value = Config.HeadPitchUpZero;
+			_gimbal_cmd.Target.Yaw.Value = Config.HeadYawZero;
+			//更新陀螺仪和机械模式的目标值，避免切换模式时出现大幅度跳变
+			gyroYawTarget = headImuReport.Yaw.Value;
+			gyroPitchTarget = headImuReport.Pitch.Value;
+			mecYawTarget = Config.HeadYawZero;
+			mecPitchTarget = Config.HeadPitchUpZero;
+			break;
+		case GimbalControlMode::Mechanical:
+			_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+			if (Near(motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)].Position, Config.UpPitch, 2.0F)
+				&& Near(motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)].Position, Config.HeadPitchUpZero, 2.0F)
+				&& Near(motor_feedback[static_cast<int>(MotorIndex::YAW_BIG)].Position, Config.BodyYawZero, 5.0F)
+				&& Near(motor_feedback[static_cast<int>(MotorIndex::YAW_SMALL)].Position, Config.HeadYawZero, 2.0F))
+			{
+				_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+				gyroPitchTarget = headImuReport.Pitch.Value;
+			}
+			break;
+		default:
+			break;
+		}
+		const bool _thumbwheel_step[4] = {
+						_info.thumbwheel.step[RC_TB_UP] != 0,//向左拨底
+						_info.thumbwheel.step[RC_TB_MU] != 0,//向右拨底
+						_info.thumbwheel.step[RC_TB_MD] != 0,
+						_info.thumbwheel.step[RC_TB_DN] != 0,
+					};
+					for (int i = 0; i < 4; ++i)
+					{
+						thumbwheelEdge[i] = (_thumbwheel_step[i] != _last_thumbwheel[i]);
+						_last_thumbwheel[i] = _thumbwheel_step[i];
+					}
+		stopEdge = OnPressed(_info.stop, _last_stop);
+		shutterEdge = OnPressed(_info.shutter, _last_shutter);
+		leftButtonEdge = OnPressed(_info.left_button, _last_left_button);
+		rightButtonEdge = OnPressed(_info.right_button, _last_right_button);
+
+		switch (_info.mode_switch)
+		{
+			// 0: C 档, 1: N 档, 2: S 档
+		case 0:
+		{
+
+			switch (_gimbal_cmd.Mode)
+			{
+			case GimbalControlMode::Gyro:
+				if (shutterEdge)
+				{
+					_gimbal_cmd.Mode = GimbalControlMode::Hole;
+				}
+				else if (thumbwheelEdge[RC_TB_MU])
+				{
+					_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+				}
+				break;
+			case GimbalControlMode::Hole:
+				if (shutterEdge)
+				{
+					_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+				}
+				break;
+			case GimbalControlMode::Mechanical:
+				if (thumbwheelEdge[RC_TB_MU])
+				{
+					_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+				}
+				break;
+			default:
+				break;
+			}
+			break;
+		}
+		case 1:
+			break;
+		case 2:
+			break;
+		default:
+			break;
+		}
+
+
+		switch (_gimbal_cmd.Mode)
+		{
+		case GimbalControlMode::Mechanical:
+			if (!enteringMechanical)
+			{
+				mecPitchTarget = std::clamp(
+				    mecPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP),
+				    Config.HeadPitchDownLimit,
+				    Config.HeadPitchUpLimit
+				);
+			}
+			_gimbal_cmd.Target.Pitch.Value = mecPitchTarget;
+			_gimbal_cmd.Target.Yaw.Value = mecYawTarget;
+
+			gyroYawTarget = headImuReport.Yaw.Value;
+			gyroPitchTarget = headImuReport.Pitch.Value;
+			break;
+		case GimbalControlMode::Gyro: {
+			gyroYawTarget = WrapYaw(
+				gyroYawTarget - ScaleChannel(_info.ch0, YAW_STEP));
+			const auto [pitch_min, pitch_max] = DynamicImuPitchLimits(
+				headImuReport,
+				motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)],
+				Config);
+			gyroPitchTarget = std::clamp(
+				gyroPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP), pitch_min, pitch_max);
+			_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
+			_gimbal_cmd.Target.Pitch.Value = gyroPitchTarget;
+
+			mecPitchTarget = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)].Position;
+			break;
+		}
+		case GimbalControlMode::Hole:
+			_gimbal_cmd.Target.Pitch.Value = Config.HeadPitchDownZero;
+			gyroYawTarget = WrapYaw(
+				gyroYawTarget - ScaleChannel(_info.ch0, YAW_STEP));
+			_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
+
+			gyroPitchTarget = headImuReport.Pitch.Value;
+			break;
+		default:
+			break;
+		}
+
+		_last_mode = _gimbal_cmd.Mode;
+		gimbal_cmd_debug = _gimbal_cmd;
+		rc.OutGimbalTarget(_gimbal_cmd);
+
+			// rc.OutChassisTarget(
+			//     models::ChassisCmd{
+			//         // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
+			//         .Speed = {
+			//             .X = {.Value = ScaleChannel(_info.ch3, Config.MaxLinearSpeed)},
+			//             .Y = {.Value = ScaleChannel(_info.ch2, Config.MaxLinearSpeed)},
+			//         },
+			//         // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
+			//         .Cycle = {.Value = -ScaleChannel(_info.ch0, Config.MaxCycleSpeed)},
+			//     }
+			// );
 	}
 };
 
