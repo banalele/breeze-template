@@ -6,16 +6,17 @@
 #include <zephyr/logging/log.h>
 #include "conf_task.hpp"
 #include "device.hpp"
+#include "appmodule.hpp"
 
 LOG_MODULE_REGISTER(sentry_main, LOG_LEVEL_INF);
 
 namespace app
 {
-ramen::FrameProvider<512> rcFrame{
+ramen::FrameProvider<2048> rcFrame{
     {.period = K_MSEC(7), .priority = proc_SystemTaskPriority, .name = "rc_tick"}};
 ramen::FrameProvider<2048> sensorFrame{
     {.period = K_MSEC(1), .priority = proc_SystemTaskPriority, .name = "sensor"}};
-ramen::FrameProvider<512> moduleFrame{
+ramen::FrameProvider<4096> moduleFrame{
     {.period = K_MSEC(2), .priority = proc_ModuleTaskPriority, .name = "module"}};
 ramen::FrameProvider<512> iwdgFrame{
     {.period = K_MSEC(100), .priority = proc_HeartbeatTaskPriority, .name = "iwdg"}};
@@ -42,7 +43,14 @@ static void Connect()
 {
     sensorFrame.out >> imu_tick;
     rcFrame.out >> rc.InTick;
+    for (int index = 0; index < static_cast<int>(breeze::device::MotorIndex::MOTOR_COUNT); ++index)
+    {
+        rc.InMotorFeedback[index] >> breeze::device::motor[index].Feedback;
+    }
+    rc.InHeadImu >> headImu.OutAngular;
+    rc.InBodyImu >> bodyImu.OutAngular;
     moduleFrame.out >> moduleTick;
+    app::ConnectGimbal(moduleFrame.out);
     iwdgFrame.out >> iwdgTick;
     monitorFrame.out >> monitorTick;
 }
@@ -54,6 +62,7 @@ static void Start()
     moduleFrame.start();
     iwdgFrame.start();
     monitorFrame.start();
+    gimbal.Start();
 }
 
 } // namespace app
