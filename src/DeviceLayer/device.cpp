@@ -39,15 +39,6 @@ breeze::sensors::AtomImu headImu(head_imu_uart,
                                  {.ThreadPriority = proc_UpdateTaskPriority});
 breeze::device::Rc rc{remote_dev};
 
-namespace
-{
-/* 设备周期更新帧: 与它们驱动的设备放在一起, 在 Device_Init() 末尾统一启动. */
-ramen::FrameProvider<2048> sensorFrame{
-    {.period = K_MSEC(1), .priority = proc_UpdateTaskPriority, .name = "sensor_tick"}};
-ramen::FrameProvider<512> rcFrame{
-    {.period = K_MSEC(14), .priority = proc_SystemTaskPriority, .name = "rc_tick"}};
-} // namespace
-
 //-------------------------------------------------------------------------------
 
 int Device_Init(void)
@@ -92,13 +83,6 @@ int Device_Init(void)
     }
 
     vofa_rtt_init();
-
-    /* 放在 IMU 零偏标定之后启动, 避免标定期间被 1 ms 采样打断. */
-    sensorFrame.out >> imu_tick;
-    sensorFrame.start();
-
-    rcFrame.out >> rc.InTick;
-    rcFrame.start();
 
     return 0;
 }

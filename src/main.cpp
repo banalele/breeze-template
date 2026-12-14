@@ -1,26 +1,71 @@
-#include "zephyr/kernel.h"
-#include "zephyr/logging/log.h"
-#include <stdint.h>				// 整型类型
-#include <SEGGER_RTT.h>			// RTT
+#include <cstdint>
+#include <SEGGER_RTT.h>
+#include <drivers/remote.h>
+#include <ramenx/time.hpp>
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include "conf_task.hpp"
-#include "device.hpp"				// 设备
+#include "device.hpp"
 
-LOG_MODULE_REGISTER(infantry_up_test, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(sentry_main, LOG_LEVEL_INF);
 
+namespace app
+{
+ramen::FrameProvider<512> rcFrame{
+    {.period = K_MSEC(7), .priority = proc_SystemTaskPriority, .name = "rc_tick"}};
+ramen::FrameProvider<2048> sensorFrame{
+    {.period = K_MSEC(1), .priority = proc_SystemTaskPriority, .name = "sensor"}};
+ramen::FrameProvider<512> moduleFrame{
+    {.period = K_MSEC(2), .priority = proc_ModuleTaskPriority, .name = "module"}};
+ramen::FrameProvider<512> iwdgFrame{
+    {.period = K_MSEC(100), .priority = proc_HeartbeatTaskPriority, .name = "iwdg"}};
+ramen::FrameProvider<512> monitorFrame{
+    {.period = K_MSEC(10), .priority = proc_MonitorTaskPriority, .name = "monitor"}};
+
+ramen::Pushable<> moduleTick = [] {};
+ramen::Pushable<> iwdgTick = [] {
+    IWDG_Feed(iwdg_dev, IWDG_Channel_ID);
+};
+
+rc_sensor_t remote_report{};
+ramen::Pushable<> monitorTick = [] {
+    remote_read(remote_dev, &remote_report);
+    const float vofa_data[] = {
+        static_cast<float>(k_uptime_get_32()) / 1000.0F,
+    };
+    SEGGER_RTT_Write(RTT_CH_VOFA_1, vofa_data, sizeof(vofa_data));
+    static constexpr std::uint8_t vofa_tail[4] = {0x00, 0x00, 0x80, 0x7F};
+    SEGGER_RTT_Write(RTT_CH_VOFA_1, vofa_tail, sizeof(vofa_tail));
+};
+
+static void Connect()
+{
+    sensorFrame.out >> imu_tick;
+    rcFrame.out >> rc.InTick;
+    moduleFrame.out >> moduleTick;
+    iwdgFrame.out >> iwdgTick;
+    monitorFrame.out >> monitorTick;
+}
+
+static void Start()
+{
+    sensorFrame.start();
+    rcFrame.start();
+    moduleFrame.start();
+    iwdgFrame.start();
+    monitorFrame.start();
+}
+
+} // namespace app
 
 int main()
 {
+    if (Device_Init() != 0)
+    {
+        LOG_ERR("Device initialization failed, halting system.");
+        k_panic();
+    }
 
-	if (Device_Init() != 0)
-	{
-		LOG_ERR("Device initialization failed, halting system.");
-		// 停止系统，避免运行任务，同时输出报错地方
-		k_panic(); 
-	}
-	breeze::InitProcess();
-	while (1)
-	{
-		k_sleep(K_FOREVER); // 永远挂起，不消耗 CPU
-		
-	}
+    app::Connect();
+    app::Start();
 }
