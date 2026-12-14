@@ -359,7 +359,7 @@ void Motor::ReadInto(MotorFeedback &out)
 	{
 		/* DM 反馈已是输出轴量(rad / rad/s / N·m) */
 		const auto &dm = rx->specific_data.dm;
-		out.Position = dm.pos_real * (180.0f / kPi);
+		out.Position = dm.pos_real * (180.0f / kPi) * dir;
 		out.Speed = dm.vel_real * (180.0f / kPi) * dir;
 		out.Current = dm.iq_real * dir;
 		out.Temperature = static_cast<float>(dm.motor_temp);
