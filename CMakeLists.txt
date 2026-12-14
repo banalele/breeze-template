@@ -35,8 +35,6 @@ endif()
 target_sources(app PRIVATE
 
     src/main.cpp
-    src/TaskLayer/all_task.cpp
-    src/TaskLayer/conf_task.cpp
     src/DeviceLayer/device.cpp
     src/DeviceLayer/atom_imu.cpp
     src/DeviceLayer/rc.cpp
