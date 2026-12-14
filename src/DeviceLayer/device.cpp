@@ -2,6 +2,7 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/kernel.h>
 #include "device.hpp"
+#include "device_motor.hpp"
 #include "conf_task.hpp"
 #include "atom_imu.hpp"
 #include <breeze/sensors/imu.hpp>
@@ -79,6 +80,13 @@ int Device_Init(void)
     if (ret != 0)
     {
         LOG_ERR("IWDG_Init failed with error code: %d", ret);
+        return ret;
+    }
+
+    ret = breeze::device::Motor_Init();
+    if (ret != 0)
+    {
+        LOG_ERR("Motor_Init failed with error code: %d", ret);
         return ret;
     }
 

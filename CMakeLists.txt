@@ -36,6 +36,7 @@ target_sources(app PRIVATE
 
     src/main.cpp
     src/DeviceLayer/device.cpp
+    src/DeviceLayer/device_motor.cpp
     src/DeviceLayer/atom_imu.cpp
     src/DeviceLayer/rc.cpp
     src/DeviceLayer/motor.cpp

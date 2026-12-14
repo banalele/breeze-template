@@ -9,7 +9,7 @@
 namespace breeze::device
 {
 
-enum MotorIndex
+enum class MotorIndex
 {
 	CHASSIS_LF,
 	CHASSIS_LB,
@@ -24,7 +24,8 @@ enum MotorIndex
 	YAW_SMALL,
 	MOTOR_COUNT,
 };
+int Motor_Init(void);
 
-extern Motor motor[MOTOR_COUNT];
+extern Motor motor[static_cast<int>(MotorIndex::MOTOR_COUNT)];
 
 } // namespace breeze::device
