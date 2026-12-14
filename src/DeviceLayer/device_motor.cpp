@@ -55,11 +55,11 @@ Motor motor[static_cast<int>(MotorIndex::MOTOR_COUNT)] = {
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(pitch_big)),
-		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(pitch_big)), .Direction = 1.0f},
+		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(pitch_big)), .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(pitch_small)),
-		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(pitch_small)), .Direction = -1.0f},
+		.Conversion = {.MaxOutput = DM_MAX_OUTPUT(DT_NODELABEL(pitch_small)), .Direction = 1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(yaw_small)),
