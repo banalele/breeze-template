@@ -64,7 +64,7 @@ inline breeze::gimbal::PidParam headYawHoleAngle{
     .Kp = 15.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam headYawHoleSpeed{
-    .Kp = 0.025F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+    .Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
 
 
@@ -82,10 +82,10 @@ inline breeze::gimbal::PidParam bodyYawMechanicalSpeed{
     .Kp = 0.02F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam bodyYawHoleAngle{
-    .Kp = 0.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+    .Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam bodyYawHoleSpeed{
-    .Kp = 0.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+    .Kp = 0.03F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
 
 // 头部 Pitch (PITCH_SMALL)
@@ -110,10 +110,10 @@ inline breeze::gimbal::PidParam headPitchHoleSpeed{
 
 // 机身 Pitch (PITCH_BIG)
 inline breeze::gimbal::PidParam bodyPitchMechanicalAngle{
-    .Kp = 0.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
+    .Kp = 15.0F, .Ki = 2.0F, .Kd = 0.0F, .LimitI = 100.0F,
+    .InteralSeperation = 0.0F, .MaxOutput = 500.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam bodyPitchMechanicalSpeed{
-    .Kp = 0.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+    .Kp = 0.005F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
 
 inline breeze::gimbal::Yaw2Pitch2PidModule::Param gimbalParam{
