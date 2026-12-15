@@ -88,6 +88,7 @@ struct Rc::Impl
 	float gyroPitchTarget = 0.0F;
 	float mecYawTarget = 0.0F;
 	float mecPitchTarget = 0.0F;
+	bool hole2Gyro = false;
 	bool stopEdge = false;
 	bool shutterEdge = false;
 	bool leftButtonEdge = false;
@@ -131,6 +132,7 @@ struct Rc::Impl
 		//关控保护
 		if (!ReadSnapshot())
 		{
+			hole2Gyro = false;
 			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
 			_last_stop = false;
 			_last_shutter = false;
@@ -153,50 +155,49 @@ struct Rc::Impl
 		//开控
 		const auto& _info = Snapshot.info;
 		_gimbal_cmd.Mode = _last_mode;
-		//开控进去mec的标志位
 		const bool initMechanical = _last_mode == GimbalControlMode::Sleep;
 
 		switch (_last_mode)
 		{
-		case GimbalControlMode::Sleep:
-			_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
-			_gimbal_cmd.Target.Pitch.Value = Config.HeadPitchUpZero;
-			_gimbal_cmd.Target.Yaw.Value = Config.HeadYawZero;
-			//更新陀螺仪和机械模式的目标值，避免切换模式时出现大幅度跳变
-			gyroYawTarget = headImuReport.Yaw.Value;
-			gyroPitchTarget = headImuReport.Pitch.Value;
-			mecYawTarget = Config.HeadYawZero;
-			mecPitchTarget = Config.HeadPitchUpZero;
-			break;
-		case GimbalControlMode::Mechanical: {
-			constexpr float maxGyroEntrySpeed = 5.0F; // 度/秒
-			const auto& bigPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)];
-			const auto& smallPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)];
-			const auto& bigYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_BIG)];
-			const auto& smallYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_SMALL)];
-			const bool readyForGyro =
-			    Near(bigPitch.Position, Config.UpPitch, 2.0F)
-			    && Near(smallPitch.Position, Config.HeadPitchUpZero, 2.0F)
-			    && Near(bigYaw.Position, Config.BodyYawZero, 5.0F)
-			    && Near(smallYaw.Position, Config.HeadYawZero, 2.0F)
-			    && std::abs(smallPitch.Speed) < maxGyroEntrySpeed
-			    && std::abs(smallYaw.Speed) < maxGyroEntrySpeed
-			    && std::abs(bigYaw.Speed) < maxGyroEntrySpeed;
-
-
-			_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
-			if (readyForGyro)
-			{
-				_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+			case GimbalControlMode::Sleep:
+				_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+				_gimbal_cmd.Target.Pitch.Value = Config.HeadPitchUpZero;
+				_gimbal_cmd.Target.Yaw.Value = Config.HeadYawZero;
+				//更新陀螺仪和机械模式的目标值，避免切换模式时出现大幅度跳变
+				gyroYawTarget = headImuReport.Yaw.Value;
 				gyroPitchTarget = headImuReport.Pitch.Value;
+				mecYawTarget = Config.HeadYawZero;
+				mecPitchTarget = Config.HeadPitchUpZero;
+				break;
+			case GimbalControlMode::Mechanical: {
+				constexpr float maxGyroEntrySpeed = 5.0F; // 度/秒
+				const auto& bigPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)];
+				const auto& smallPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)];
+				const auto& bigYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_BIG)];
+				const auto& smallYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_SMALL)];
+				const bool readyForGyro =
+					Near(bigPitch.Position, Config.UpPitch, 2.0F)
+					&& Near(smallPitch.Position, Config.HeadPitchUpZero, 2.0F)
+					&& Near(bigYaw.Position, Config.BodyYawZero, 5.0F)
+					&& Near(smallYaw.Position, Config.HeadYawZero, 2.0F)
+					&& std::abs(smallPitch.Speed) < maxGyroEntrySpeed
+					&& std::abs(smallYaw.Speed) < maxGyroEntrySpeed
+					&& std::abs(bigYaw.Speed) < maxGyroEntrySpeed;
+
+
+				_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+				if (readyForGyro)
+				{
+					_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+					gyroPitchTarget = headImuReport.Pitch.Value;
+				}
+				break;
 			}
-			break;
-		}
-		case GimbalControlMode::Hole:{
-			
-		}
-		default:
-			break;
+			case GimbalControlMode::Hole:{
+				
+			}
+			default:
+				break;
 		}
 		const bool _thumbwheel_step[4] = {
 			_info.thumbwheel.step[RC_TB_UP] != 0, // 向左拨底
@@ -259,9 +260,13 @@ struct Rc::Impl
 		}
 
 
+		hole2Gyro = _gimbal_cmd.Mode == GimbalControlMode::Gyro
+		    && (hole2Gyro || _last_mode == GimbalControlMode::Hole);
+
 		switch (_gimbal_cmd.Mode)
 		{
 		case GimbalControlMode::Mechanical:
+			/*
 			if (!initMechanical)
 			{
 				mecPitchTarget = std::clamp(
@@ -270,6 +275,7 @@ struct Rc::Impl
 				    Config.HeadPitchUpLimit
 				);
 			}
+			*/
 			_gimbal_cmd.Target.Pitch.Value = mecPitchTarget;
 			_gimbal_cmd.Target.Yaw.Value = mecYawTarget;
 
@@ -277,19 +283,37 @@ struct Rc::Impl
 			gyroPitchTarget = headImuReport.Pitch.Value;
 			break;
 		case GimbalControlMode::Gyro: {
+			const auto& smallPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)];
+			//更新机械模式的目标值，避免切换模式时出现大幅度跳变
+			mecPitchTarget = smallPitch.Position;
+
+			const auto& bigPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)];
+			//当从hole到gyro时要保持小pitch和机身水平,不更新yawtarget
+			if (hole2Gyro && !Near(bigPitch.Position, Config.UpPitch, 2.0F))
+			{
+				_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
+				_gimbal_cmd.Target.Pitch.Value = bodyImuReport.Roll.Value;
+				break;
+			}
+
+			//一键转头
+			// if (rightButtonEdge)
+			// {
+			// 	gyroYawTarget += 180;
+			// }
 			gyroYawTarget = WrapYaw(
 				gyroYawTarget - ScaleChannel(_info.ch0, YAW_STEP));
-			const auto [pitch_min, pitch_max] = DynamicImuPitchLimits(
-				headImuReport,
-				motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)],
-				Config);
-			gyroPitchTarget = std::clamp(
-				gyroPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP), pitch_min, pitch_max);
 			_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
-			_gimbal_cmd.Target.Pitch.Value = gyroPitchTarget;
 
-			//更新机械模式的目标值，避免切换模式时出现大幅度跳变
-			mecPitchTarget = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)].Position;
+			// 这几行用来在 bigPitch 到位的那一帧，把小俯仰从跟随机身 Roll 切回正常的 Gyro 目标
+			//先更新当前的pitch读取值
+			const auto [pitch_min, pitch_max] = DynamicImuPitchLimits(headImuReport, smallPitch, Config);
+			const float pitchTarget = hole2Gyro
+			    ? headImuReport.Pitch.Value
+			    : gyroPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP);
+			hole2Gyro = false;
+			gyroPitchTarget = std::clamp(pitchTarget, pitch_min, pitch_max);
+			_gimbal_cmd.Target.Pitch.Value = gyroPitchTarget;
 			break;
 		}
 		case GimbalControlMode::Hole:

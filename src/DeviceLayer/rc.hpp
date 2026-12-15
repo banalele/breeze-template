@@ -45,7 +45,7 @@ public:
 		float BodyYawZero = -167.0F;
 		float HeadYawZero = 147.0F;
 		float UpPitch = 18.0F;
-		float DownPitch = -120.0F;
+		float DownPitch = -122.0F;
 		float HeadPitchDownZero = -53.0F;
 		float HeadPitchUpZero = 17.0F;
 		/// 头部 Pitch 机械上限, 单位 deg.
