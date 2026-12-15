@@ -22,8 +22,8 @@ namespace breeze::device
 
 constexpr float CHANNEL_LIMIT = 660.0F;
 /* 云台 Gyro 模式每周期最大步进, 单位: 度. */
-constexpr float YAW_STEP = 0.5F;
-constexpr float PITCH_STEP = 0.5F;
+constexpr float YAW_STEP = 1.0F;
+constexpr float PITCH_STEP = 0.2F;
 /* 云台水平时陀螺仪安全 Pitch 范围 */
 constexpr float SAFE_IMU_PITCH_MIN = -20.0F;
 constexpr float SAFE_IMU_PITCH_MAX = 50.0F;
@@ -49,7 +49,7 @@ public:
 		float HeadPitchDownZero = -53.0F;
 		float HeadPitchUpZero = 17.0F;
 		/// 头部 Pitch 机械上限, 单位 deg.
-		float HeadPitchUpLimit = 66.0F;
+		float HeadPitchUpLimit =  66.0F;
 		/// 头部 Pitch 机械下限, 单位 deg.
 		float HeadPitchDownLimit = -4.0F;
 	};

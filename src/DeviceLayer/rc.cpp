@@ -74,6 +74,7 @@ std::pair<float, float> DynamicImuPitchLimits(
 	}
 	return {dynamic_min, dynamic_max};
 }
+
 } // namespace
 
 struct Rc::Impl
@@ -133,9 +134,9 @@ struct Rc::Impl
 			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
 			_last_stop = false;
 			_last_shutter = false;
-			for (bool& _last_step : _last_thumbwheel)
+			for (bool& edge : thumbwheelEdge)
 			{
-				_last_step = false;
+				edge = false;
 			}
 			_last_left_button = false;
 			_last_right_button = false;
@@ -152,7 +153,8 @@ struct Rc::Impl
 		//开控
 		const auto& _info = Snapshot.info;
 		_gimbal_cmd.Mode = _last_mode;
-		const bool enteringMechanical = _last_mode == GimbalControlMode::Sleep;
+		//开控进去mec的标志位
+		const bool initMechanical = _last_mode == GimbalControlMode::Sleep;
 
 		switch (_last_mode)
 		{
@@ -166,31 +168,48 @@ struct Rc::Impl
 			mecYawTarget = Config.HeadYawZero;
 			mecPitchTarget = Config.HeadPitchUpZero;
 			break;
-		case GimbalControlMode::Mechanical:
+		case GimbalControlMode::Mechanical: {
+			constexpr float maxGyroEntrySpeed = 5.0F; // 度/秒
+			const auto& bigPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)];
+			const auto& smallPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)];
+			const auto& bigYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_BIG)];
+			const auto& smallYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_SMALL)];
+			const bool readyForGyro =
+			    Near(bigPitch.Position, Config.UpPitch, 2.0F)
+			    && Near(smallPitch.Position, Config.HeadPitchUpZero, 2.0F)
+			    && Near(bigYaw.Position, Config.BodyYawZero, 5.0F)
+			    && Near(smallYaw.Position, Config.HeadYawZero, 2.0F)
+			    && std::abs(smallPitch.Speed) < maxGyroEntrySpeed
+			    && std::abs(smallYaw.Speed) < maxGyroEntrySpeed
+			    && std::abs(bigYaw.Speed) < maxGyroEntrySpeed;
+
+
 			_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
-			if (Near(motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)].Position, Config.UpPitch, 2.0F)
-				&& Near(motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)].Position, Config.HeadPitchUpZero, 2.0F)
-				&& Near(motor_feedback[static_cast<int>(MotorIndex::YAW_BIG)].Position, Config.BodyYawZero, 5.0F)
-				&& Near(motor_feedback[static_cast<int>(MotorIndex::YAW_SMALL)].Position, Config.HeadYawZero, 2.0F))
+			if (readyForGyro)
 			{
 				_gimbal_cmd.Mode = GimbalControlMode::Gyro;
 				gyroPitchTarget = headImuReport.Pitch.Value;
 			}
 			break;
+		}
+		case GimbalControlMode::Hole:{
+			
+		}
 		default:
 			break;
 		}
 		const bool _thumbwheel_step[4] = {
-						_info.thumbwheel.step[RC_TB_UP] != 0,//向左拨底
-						_info.thumbwheel.step[RC_TB_MU] != 0,//向右拨底
-						_info.thumbwheel.step[RC_TB_MD] != 0,
-						_info.thumbwheel.step[RC_TB_DN] != 0,
-					};
-					for (int i = 0; i < 4; ++i)
-					{
-						thumbwheelEdge[i] = (_thumbwheel_step[i] != _last_thumbwheel[i]);
-						_last_thumbwheel[i] = _thumbwheel_step[i];
-					}
+			_info.thumbwheel.step[RC_TB_UP] != 0, // 向左拨底
+			_info.thumbwheel.step[RC_TB_MU] != 0, // 向右拨底
+			_info.thumbwheel.step[RC_TB_MD] != 0,
+			_info.thumbwheel.step[RC_TB_DN] != 0,
+		};
+		// 开控首帧同步驱动保留的状态位，后续帧才检测翻转。
+		for (int i = 0; i < 4; ++i)
+		{
+			thumbwheelEdge[i] = !initMechanical && (_thumbwheel_step[i] != _last_thumbwheel[i]);
+			_last_thumbwheel[i] = _thumbwheel_step[i];
+		}
 		stopEdge = OnPressed(_info.stop, _last_stop);
 		shutterEdge = OnPressed(_info.shutter, _last_shutter);
 		leftButtonEdge = OnPressed(_info.left_button, _last_left_button);
@@ -243,7 +262,7 @@ struct Rc::Impl
 		switch (_gimbal_cmd.Mode)
 		{
 		case GimbalControlMode::Mechanical:
-			if (!enteringMechanical)
+			if (!initMechanical)
 			{
 				mecPitchTarget = std::clamp(
 				    mecPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP),
@@ -269,6 +288,7 @@ struct Rc::Impl
 			_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
 			_gimbal_cmd.Target.Pitch.Value = gyroPitchTarget;
 
+			//更新机械模式的目标值，避免切换模式时出现大幅度跳变
 			mecPitchTarget = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)].Position;
 			break;
 		}
