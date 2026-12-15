@@ -1,5 +1,8 @@
 #pragma once
 
+#if !defined(CONFIG_BOARD_NATIVE_SIM)
+#pragma region Gimbal
+
 #include <breeze/gimbal/yaw2_pitch2_pid.hpp>
 #include <breeze/models/device.hpp>
 #include <cstdint>
@@ -148,3 +151,81 @@ inline void ConnectGimbal(ramen::Pusher<>& moduleTick)
 }
 
 } // namespace app
+
+#pragma endregion
+#endif
+
+#if defined(CONFIG_BOARD_NATIVE_SIM)
+#pragma region Shooter
+
+#include <breeze/shooter/config.hpp>
+#include <cstddef>
+
+namespace app
+{
+inline constexpr std::size_t ShooterFricCount = 2;
+
+inline const breeze::shooter::FricConfig ShooterFricConfig{
+    .Direction = breeze::shooter::MotorDirection::Forward,
+    .Pid =
+        {
+            .Pid = robotpilots::algorithm::Pid<float>(
+                {.Kp = 0.0f, .Ki = 0.0f, .Kd = 0.0f, .IntegralLimit = 200.0f, .IntegralSeparation = 0.0f}),
+            .MaxOutput = 16384.0f,
+        },
+    .ReadyConfig =
+        {
+            .SpeedRatio = 0.10f,
+            .MinTolerance = 5.0f,
+            .MinTarget = 1.0f,
+        },
+};
+
+/* Feed 配置保持原有版本。 */
+inline const breeze::shooter::FeedConfig ShooterFeedConfig{
+    .Direction = breeze::shooter::MotorDirection::Forward,
+    .PositionPid =
+        {
+            .Pid = robotpilots::algorithm::Pid<float>(
+                {.Kp = 8.0f, .Ki = 2.0f, .Kd = 0.0f, .IntegralLimit = 5.0f, .IntegralSeparation = 0.0f}),
+            .MaxOutput = 1000.0f,
+        },
+    .PositionSpeedPid =
+        {
+            .Pid = robotpilots::algorithm::Pid<float>(
+                {.Kp = 1.5f, .Ki = 0.0f, .Kd = 0.0f, .IntegralLimit = 200.0f, .IntegralSeparation = 0.0f}),
+            .MaxOutput = 2048.0f,
+        },
+    .SpeedPid =
+        {
+            .Pid = robotpilots::algorithm::Pid<float>(
+                {.Kp = 1.5f, .Ki = 0.5f, .Kd = 0.0f, .IntegralLimit = 200.0f, .IntegralSeparation = 0.0f}),
+            .MaxOutput = 2048.0f,
+        },
+    .Position = breeze::shooter::RelativeFeedPosition{
+        .Step = 36.0f,
+        .Reset =
+            {
+                .ResetSpeed = -200.0f,
+                .ResetTimeOut = 1000,
+            },
+    },
+    .Shoot =
+        {
+            .ShootTimeOut = 400,
+            .HandleStuckReverseTimeout = 400,
+            .HandleStuckReloadTimeout = 400,
+            .PositionTolerance = 5.0f,
+            .RetryMaxCount = 1,
+        },
+};
+
+inline const breeze::shooter::ShooterConfig<ShooterFricCount> ShooterConfig{
+    .FricConf = {ShooterFricConfig, ShooterFricConfig},
+    .FricReverseSpeed = 200.0f,
+    .FeedConf = ShooterFeedConfig,
+};
+} // namespace app
+
+#pragma endregion
+#endif
