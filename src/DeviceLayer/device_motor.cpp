@@ -22,19 +22,19 @@ namespace
 Motor motor[MOTOR_COUNT] = {
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_lf)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = -1.0f},
+		.Conversion = {.MaxOutput = 12000.0f, .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_lb)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = -1.0f},
+		.Conversion = {.MaxOutput = 12000.0f, .Direction = -1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_rb)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = 1.0f},
+		.Conversion = {.MaxOutput = 12000.0f, .Direction = 1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_rf)),
-		.Conversion = {.MaxOutput = 16384.0f, .Direction = 1.0f},
+		.Conversion = {.MaxOutput = 12000.0f, .Direction = 1.0f},
 	}},
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(yaw_big)),
