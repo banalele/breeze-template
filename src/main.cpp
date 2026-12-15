@@ -59,10 +59,10 @@ static void Start()
 {
     sensorFrame.start();
     rcFrame.start();
-    moduleFrame.start();
+	gimbal.Start();
+	moduleFrame.start();
     iwdgFrame.start();
     monitorFrame.start();
-    gimbal.Start();
 }
 
 } // namespace app
