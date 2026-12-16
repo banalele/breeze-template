@@ -1,10 +1,7 @@
 #pragma once
 
-#if !defined(CONFIG_BOARD_NATIVE_SIM)
-#pragma region Gimbal
-
-#include <breeze/gimbal/yaw2_pitch2_pid.hpp>
 #include <breeze/models/device.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <ramen.hpp>
 
@@ -13,19 +10,21 @@
 namespace app
 {
 using breeze::device::MotorIndex;
+using breeze::device::MotorReportFrom;
 using breeze::device::motor;
 using breeze::models::MotorReport;
 
-inline MotorReport MotorReportFrom(const breeze::device::MotorFeedback& feedback)
-{
-	return {
-	    .Encoder = {.Encode = feedback.Encoder},
-	    .Angle = {.Value = feedback.Position},
-	    .Speed = {.Value = feedback.Speed / 6.0F},
-	    .Temperature = {.Value = static_cast<std::int16_t>(feedback.Temperature)},
-	};
-}
+/* 调试用: 最近一次拉取的拨盘反馈, 可在调试器/Live Watch 中直接观察. */
+inline MotorReport shooter_feed_feedback_debug{};
+} // namespace app
 
+/* 云台模块暂未启用，先整体注释保证编译
+#pragma region Gimbal
+
+#include <breeze/gimbal/yaw2_pitch2_pid.hpp>
+
+namespace app
+{
 inline ramen::Pullable<MotorReport> headYawFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
 	motor[static_cast<int>(MotorIndex::YAW_SMALL)].Feedback(feedback);
@@ -153,25 +152,27 @@ inline void ConnectGimbal(ramen::Pusher<>& moduleTick)
 } // namespace app
 
 #pragma endregion
-#endif
+*/
 
-#if defined(CONFIG_BOARD_NATIVE_SIM)
 #pragma region Shooter
 
 #include <breeze/shooter/config.hpp>
+#include <breeze/shooter/module.hpp>
 #include <cstddef>
 
 namespace app
 {
-inline constexpr std::size_t ShooterFricCount = 2;
-
 inline const breeze::shooter::FricConfig ShooterFricConfig{
     .Direction = breeze::shooter::MotorDirection::Forward,
     .Pid =
         {
-            .Pid = robotpilots::algorithm::Pid<float>(
-                {.Kp = 0.0f, .Ki = 0.0f, .Kd = 0.0f, .IntegralLimit = 200.0f, .IntegralSeparation = 0.0f}),
+            .Kp = 6.0f,
+            .Ki = 0.0f,
+            .Kd = 0.0f,
+            .InputDeadband = 0.0f,
             .MaxOutput = 16384.0f,
+            .MaxIntegral = 200.0f,
+            .InputIntegralSeparation = 0.0f,
         },
     .ReadyConfig =
         {
@@ -186,21 +187,33 @@ inline const breeze::shooter::FeedConfig ShooterFeedConfig{
     .Direction = breeze::shooter::MotorDirection::Forward,
     .PositionPid =
         {
-            .Pid = robotpilots::algorithm::Pid<float>(
-                {.Kp = 8.0f, .Ki = 2.0f, .Kd = 0.0f, .IntegralLimit = 5.0f, .IntegralSeparation = 0.0f}),
+            .Kp = 8.0f,
+            .Ki = 2.0f,
+            .Kd = 0.0f,
+            .InputDeadband = 0.0f,
             .MaxOutput = 1000.0f,
+            .MaxIntegral = 5.0f,
+            .InputIntegralSeparation = 0.0f,
         },
     .PositionSpeedPid =
         {
-            .Pid = robotpilots::algorithm::Pid<float>(
-                {.Kp = 1.5f, .Ki = 0.0f, .Kd = 0.0f, .IntegralLimit = 200.0f, .IntegralSeparation = 0.0f}),
+            .Kp = 1.5f,
+            .Ki = 0.0f,
+            .Kd = 0.0f,
+            .InputDeadband = 0.0f,
             .MaxOutput = 2048.0f,
+            .MaxIntegral = 200.0f,
+            .InputIntegralSeparation = 0.0f,
         },
     .SpeedPid =
         {
-            .Pid = robotpilots::algorithm::Pid<float>(
-                {.Kp = 1.5f, .Ki = 0.5f, .Kd = 0.0f, .IntegralLimit = 200.0f, .IntegralSeparation = 0.0f}),
+            .Kp = 1.5f,
+            .Ki = 0.5f,
+            .Kd = 0.0f,
+            .InputDeadband = 0.0f,
             .MaxOutput = 2048.0f,
+            .MaxIntegral = 200.0f,
+            .InputIntegralSeparation = 0.0f,
         },
     .Position = breeze::shooter::RelativeFeedPosition{
         .Step = 36.0f,
@@ -219,13 +232,79 @@ inline const breeze::shooter::FeedConfig ShooterFeedConfig{
             .RetryMaxCount = 1,
         },
 };
-
-inline const breeze::shooter::ShooterConfig<ShooterFricCount> ShooterConfig{
+inline const breeze::shooter::ShooterConfig<2> ShooterConfig{
     .FricConf = {ShooterFricConfig, ShooterFricConfig},
     .FricReverseSpeed = 200.0f,
     .FeedConf = ShooterFeedConfig,
 };
+
+inline ramen::Pullable<MotorReport> shooterLeftFeedback{[](MotorReport& output) {
+	breeze::device::MotorFeedback feedback{};
+	motor[static_cast<int>(MotorIndex::SHOOT_L)].Feedback(feedback);
+	output = MotorReportFrom(feedback);
+}};
+
+inline ramen::Pullable<MotorReport> shooterRightFeedback{[](MotorReport& output) {
+	breeze::device::MotorFeedback feedback{};
+	motor[static_cast<int>(MotorIndex::SHOOT_R)].Feedback(feedback);
+	output = MotorReportFrom(feedback);
+}};
+
+inline ramen::Pullable<MotorReport> shooterFeedFeedback{[](MotorReport& output) {
+	breeze::device::MotorFeedback feedback{};
+	auto& dialMotor = motor[static_cast<int>(MotorIndex::DIAL_MOTOR)];
+	dialMotor.Feedback(feedback);
+	output = MotorReportFrom(feedback);
+	const auto* lkFeedback = dialMotor.Lk()->get_single_data(dialMotor.Device());
+	output.Angle.Value = static_cast<float>(lkFeedback->motorAngle) * 0.01f /
+	                     dialMotor.GearRatio() * dialMotor.Config.Conversion.Direction;
+	shooter_feed_feedback_debug = output;
+}};
+
+inline ramen::Pullable<bool> shooterLeftStuck{[](bool& output) {
+	breeze::device::MotorFeedback feedback{};
+	motor[static_cast<int>(MotorIndex::SHOOT_L)].Feedback(feedback);
+	output = feedback.Stuck;
+}};
+
+inline ramen::Pullable<bool> shooterRightStuck{[](bool& output) {
+	breeze::device::MotorFeedback feedback{};
+	motor[static_cast<int>(MotorIndex::SHOOT_R)].Feedback(feedback);
+	output = feedback.Stuck;
+}};
+
+inline ramen::Pullable<bool> shooterFeedStuck{[](bool& output) {
+	breeze::device::MotorFeedback feedback{};
+	motor[static_cast<int>(MotorIndex::DIAL_MOTOR)].Feedback(feedback);
+	output = feedback.Stuck;
+}};
+
+inline breeze::shooter::Module<2> shooter{ShooterConfig};
+
+inline void ConnectShoot(ramen::Pusher<>& moduleTick)
+{
+	moduleTick >> shooter.In.Tick;
+
+	rc.OutShootTarget >> shooter.In.Command;
+	for (std::size_t index = 0; index < rc.FricSpeedsTarget.size(); ++index)
+	{
+		rc.FricSpeedsTarget[index] >> shooter.In.FricTargetSpeeds[index];
+	}
+	rc.FeedSpeedTarget >> shooter.In.FeedTargetSpeed;
+
+	shooter.In.FricFeedback[0] >> shooterLeftFeedback;
+	shooter.In.FricFeedback[1] >> shooterRightFeedback;
+	shooter.In.FeedFeedback >> shooterFeedFeedback;
+
+	shooter.In.FricStuck[0] >> shooterLeftStuck;
+	shooter.In.FricStuck[1] >> shooterRightStuck;
+	shooter.In.FeedStuck >> shooterFeedStuck;
+
+	shooter.Out.FricOutput[0] >> motor[static_cast<int>(MotorIndex::SHOOT_L)].Torque;
+	shooter.Out.FricOutput[1] >> motor[static_cast<int>(MotorIndex::SHOOT_R)].Torque;
+	shooter.Out.FeedOutput >> motor[static_cast<int>(MotorIndex::DIAL_MOTOR)].Torque;
+}
+
 } // namespace app
 
 #pragma endregion
-#endif

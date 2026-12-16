@@ -28,9 +28,7 @@ ramen::Pushable<> iwdgTick = [] {
     IWDG_Feed(iwdg_dev, IWDG_Channel_ID);
 };
 
-rc_sensor_t remote_report{};
 ramen::Pushable<> monitorTick = [] {
-    remote_read(remote_dev, &remote_report);
     const float vofa_data[] = {
         static_cast<float>(k_uptime_get_32()) / 1000.0F,
     };
@@ -47,10 +45,12 @@ static void Connect()
     {
         rc.InMotorFeedback[index] >> breeze::device::motor[index].Feedback;
     }
-    rc.InHeadImu >> headImu.OutAngular;
-    rc.InBodyImu >> bodyImu.OutAngular;
+    // 云台模块暂未启用，先注释保证编译
+    // rc.InHeadImu >> headImu.OutAngular;
+    // rc.InBodyImu >> bodyImu.OutAngular;
     moduleFrame.out >> moduleTick;
-    app::ConnectGimbal(moduleFrame.out);
+    // app::ConnectGimbal(moduleFrame.out);
+    app::ConnectShoot(moduleFrame.out);
     iwdgFrame.out >> iwdgTick;
     monitorFrame.out >> monitorTick;
 }
@@ -59,7 +59,7 @@ static void Start()
 {
     sensorFrame.start();
     rcFrame.start();
-	gimbal.Start();
+	// gimbal.Start();
 	moduleFrame.start();
     iwdgFrame.start();
     monitorFrame.start();
