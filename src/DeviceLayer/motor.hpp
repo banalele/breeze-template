@@ -139,6 +139,20 @@ struct MotorConfig
 };
 
 /**
+ * @brief 电机反馈转换为模块层 MotorReport
+ * @note 速度由输出轴 °/s 换算为 rpm
+ */
+inline models::MotorReport MotorReportFrom(const MotorFeedback &feedback)
+{
+	return {
+	    .Angle = {.Value = feedback.Position},
+	    .Speed = {.Value = feedback.Speed / 6.0F},
+	    .Torque = {.Value = feedback.Current},
+	    .Temperature = {.Value = static_cast<std::int16_t>(feedback.Temperature)},
+	};
+}
+
+/**
  * @brief 统一电机
  * @note 含 ramen::Pullable, 捕获 this, 因此禁止拷贝与移动.
  */
