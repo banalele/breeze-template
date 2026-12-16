@@ -121,7 +121,7 @@ inline breeze::gimbal::Yaw2Pitch2PidModule::Param gimbalParam{
 	.BodyYaw = {{bodyYawGyroAngle, bodyYawGyroSpeed}, {bodyYawMechanicalAngle, bodyYawMechanicalSpeed}, {bodyYawHoleAngle, bodyYawHoleSpeed}},
 	.HeadPitch = {{headPitchGyroAngle, headPitchGyroSpeed}, {headPitchMechanicalAngle, headPitchMechanicalSpeed}, {headPitchHoleAngle, headPitchHoleSpeed}},
 	.BodyPitch = {.Mechanical = {bodyPitchMechanicalAngle, bodyPitchMechanicalSpeed}},
-	.YawZero = {.HeadZero = {147.0F}, .BodyZero = {-167.0F}},
+	.YawZero = {.HeadZero = {147.0F}, .BodyZero = {165.0F}},
 	.BodyPitchZero = {.DownPitch = {-120.0F}, .UpPitch = {18.0F}},
 };
 
