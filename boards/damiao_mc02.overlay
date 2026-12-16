@@ -147,7 +147,7 @@
         control-mode = "single_control";
         Tx-feq = <500>;
         motor-encoder = <65532>;
-        motor-transmission-ratio = <1>;     //减速比在拨盘处已经被包含，拨盘电机不需要再设置减速比
+        motor-transmission-ratio = <10>;     //减速比在拨盘处已经被包含，拨盘电机不需要再设置减速比
     };
     shoot_L:motor7{
         compatible = "rp,dji-can-motor";
