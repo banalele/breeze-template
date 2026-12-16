@@ -42,7 +42,7 @@ public:
 		float ChassisMaxLinearSpeed = 3.0F;
 		/// 右摇杆满量程 (±660) 对应的自转速度, 单位 deg/s.
 		float ChassisMaxCycleSpeed = 540.0F;
-		float BodyYawZero = -167.0F;
+		float BodyYawZero = 165.0F;
 		float HeadYawZero = 147.0F;
 		float UpPitch = 18.0F;
 		float DownPitch = -122.0F;
