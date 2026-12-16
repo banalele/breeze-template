@@ -54,5 +54,7 @@ target_include_directories(app PRIVATE
 target_link_libraries(app PRIVATE
     ramenx
     breeze::module::sensors
-    breeze::module::gimbal
+    # 云台模块暂未启用，先注释保证编译
+    # breeze::module::gimbal
+    breeze_shooter
 )
