@@ -47,85 +47,118 @@ inline ramen::Pullable<MotorReport> bodyPitchFeedback{[](MotorReport& output) {
 	output = MotorReportFrom(feedback);
 }};
 
-// 头部 Yaw (YAW_SMALL)
-inline breeze::gimbal::PidParam headYawGyroAngle{
-    .Kp = 20.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headYawGyroSpeed{
-    .Kp = 0.025F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headYawMechanicalAngle{
-    .Kp = 15.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headYawMechanicalSpeed{
-    .Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headYawHoleAngle{
-    .Kp = 15.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headYawHoleSpeed{
-    .Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-
-
-// 机身 Yaw (YAW_BIG)
-inline breeze::gimbal::PidParam bodyYawGyroAngle{
-    .Kp = -10.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam bodyYawGyroSpeed{
-    .Kp = 0.03F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam bodyYawMechanicalAngle{
-    .Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam bodyYawMechanicalSpeed{
-    .Kp = 0.02F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam bodyYawHoleAngle{
-    .Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam bodyYawHoleSpeed{
-    .Kp = 0.03F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-
-// 头部 Pitch (PITCH_SMALL)
-inline breeze::gimbal::PidParam headPitchGyroAngle{
-    .Kp = 22.F, .Ki = 7.0F, .Kd = 0.0F, .LimitI = 50.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 100.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headPitchGyroSpeed{
-    .Kp = 0.015F, .Ki = 0.00F, .Kd = 0.0F, .LimitI = 5.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headPitchMechanicalAngle{
-    .Kp = 20.0F, .Ki = 5.0F, .Kd = 0.0F, .LimitI = 5.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headPitchMechanicalSpeed{
-    .Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headPitchHoleAngle{
-    .Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 100.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam headPitchHoleSpeed{
-    .Kp = 0.01F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-
-// 机身 Pitch (PITCH_BIG)
-inline breeze::gimbal::PidParam bodyPitchMechanicalAngle{
-    .Kp = 15.0F, .Ki = 2.0F, .Kd = 0.0F, .LimitI = 100.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 500.0F, .InputDeadband = 0.0F};
-inline breeze::gimbal::PidParam bodyPitchMechanicalSpeed{
-    .Kp = 0.005F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
-
-inline breeze::gimbal::Yaw2Pitch2PidModule::Param gimbalParam{
-	.HeadYaw = {{headYawGyroAngle, headYawGyroSpeed}, {headYawMechanicalAngle, headYawMechanicalSpeed}, {headYawHoleAngle, headYawHoleSpeed}},
-	.BodyYaw = {{bodyYawGyroAngle, bodyYawGyroSpeed}, {bodyYawMechanicalAngle, bodyYawMechanicalSpeed}, {bodyYawHoleAngle, bodyYawHoleSpeed}},
-	.HeadPitch = {{headPitchGyroAngle, headPitchGyroSpeed}, {headPitchMechanicalAngle, headPitchMechanicalSpeed}, {headPitchHoleAngle, headPitchHoleSpeed}},
-	.BodyPitch = {.Mechanical = {bodyPitchMechanicalAngle, bodyPitchMechanicalSpeed}},
+inline breeze::gimbal::Yaw2Pitch2PidModule gimbal({
+	.HeadYaw = {
+		.Gyro = {
+			.Angle = {
+				.Kp = 20.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.025F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+		.Mechanical = {
+			.Angle = {
+				.Kp = 15.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+		.Hole = {
+			.Angle = {
+				.Kp = 15.0F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+	},
+	.BodyYaw = {
+		.Gyro = {
+			.Angle = {
+				.Kp = -10.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.03F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+		.Mechanical = {
+			.Angle = {
+				.Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.02F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+		.Hole = {
+			.Angle = {
+				.Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.03F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+	},
+	.HeadPitch = {
+		.Gyro = {
+			.Angle = {
+				.Kp = 22.F, .Ki = 7.0F, .Kd = 0.0F, .LimitI = 50.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 100.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.015F, .Ki = 0.00F, .Kd = 0.0F, .LimitI = 5.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+		.Mechanical = {
+			.Angle = {
+				.Kp = 20.0F, .Ki = 5.0F, .Kd = 0.0F, .LimitI = 5.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.015F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+		.Hole = {
+			.Angle = {
+				.Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 100.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.01F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+	},
+	.BodyPitch = {
+		.Mechanical = {
+			.Angle = {
+				.Kp = 15.0F, .Ki = 2.0F, .Kd = 0.0F, .LimitI = 100.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 500.0F, .InputDeadband = 0.0F,
+			},
+			.Speed = {
+				.Kp = 0.005F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
+				.InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F,
+			},
+		},
+	},
 	.YawZero = {.HeadZero = {147.0F}, .BodyZero = {165.0F}},
 	.BodyPitchZero = {.DownPitch = {-120.0F}, .UpPitch = {18.0F}},
-};
-
-inline breeze::gimbal::Yaw2Pitch2PidModule gimbal(gimbalParam);
+});
 
 inline void ConnectGimbal(ramen::Pusher<>& moduleTick)
 {
