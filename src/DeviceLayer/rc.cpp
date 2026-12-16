@@ -1,6 +1,7 @@
 #include "rc.hpp"
 
 #include <drivers/remote.h>
+#include <zephyr/logging/log.h>
 
 #include <algorithm>
 #include <atomic>
@@ -9,19 +10,25 @@
 #include <new>
 #include <utility>
 
+LOG_MODULE_REGISTER(rc, LOG_LEVEL_INF);
+
 namespace breeze::device
 {
-using models::GimbalCmd;
-using models::GimbalControlMode;
-using models::ImuAngularReport;
-
+// 云台模块暂未启用，先注释保证编译
+// using models::GimbalCmd;
+// using models::GimbalControlMode;
+// using models::ImuAngularReport;
+using breeze::models::FiringIntent;
+using breeze::models::FiringMode;
 /* 调试用: 最近一次拉取的电机反馈, 可在调试器/Live Watch 中直接观察. */
 MotorFeedback motor_feedback[static_cast<int>(MotorIndex::MOTOR_COUNT)]{};
-/* 调试用: 最近一次发布的云台命令, 可在调试器/Live Watch 中直接观察. */
-GimbalCmd gimbal_cmd_debug{};
-/* 调试用: 最近一次拉取的头部 IMU 姿态, 可在调试器/Live Watch 中直接观察. */
-ImuAngularReport head_imu_report{};
+// 云台模块暂未启用，先注释保证编译
+// /* 调试用: 最近一次发布的云台命令, 可在调试器/Live Watch 中直接观察. */
+// GimbalCmd gimbal_cmd_debug{};
+// /* 调试用: 最近一次拉取的头部 IMU 姿态, 可在调试器/Live Watch 中直接观察. */
+// ImuAngularReport head_imu_report{};
 
+/* 云台模块暂未启用，先注释保证编译
 namespace
 {
 
@@ -31,7 +38,7 @@ constexpr bool Near(T a, T b, T eps)
 {
 	return std::abs(a - b) < eps;
 }
-
+*/
 bool OnPressed(std::uint8_t button, bool& last) noexcept
 {
 	const bool pressed = (button != 0);
@@ -39,7 +46,7 @@ bool OnPressed(std::uint8_t button, bool& last) noexcept
 	last = pressed;
 	return edge;
 }
-
+/*
 float ScaleChannel(std::int16_t channel, float max) noexcept
 {
 	const float raw = std::clamp(static_cast<float>(channel), -CHANNEL_LIMIT, CHANNEL_LIMIT);
@@ -76,24 +83,32 @@ std::pair<float, float> DynamicImuPitchLimits(
 }
 
 } // namespace
+*/
 
 struct Rc::Impl
 {
 	const struct device* Remote{};
 	Param Config{};
 	rc_sensor_t Snapshot{};
-	ImuAngularReport headImuReport{};
-	ImuAngularReport bodyImuReport{};
-	float gyroYawTarget = 0.0F;
-	float gyroPitchTarget = 0.0F;
-	float mecYawTarget = 0.0F;
-	float mecPitchTarget = 0.0F;
-	bool hole2Gyro = false;
+	// 云台模块暂未启用，先注释保证编译
+	// ImuAngularReport headImuReport{};
+	// ImuAngularReport bodyImuReport{};
+	// float gyroYawTarget = 0.0F;
+	// float gyroPitchTarget = 0.0F;
+	// float mecYawTarget = 0.0F;
+	// float mecPitchTarget = 0.0F;
+	// bool hole2Gyro = false;
 	bool stopEdge = false;
 	bool shutterEdge = false;
 	bool leftButtonEdge = false;
 	bool rightButtonEdge = false;
 	bool thumbwheelEdge[4] = {};
+	bool _last_stop = false;
+	bool _last_shutter = false;
+	bool _last_left_button = false;
+	bool _last_right_button = false;
+	bool _last_thumbwheel[4] = {};
+	FiringIntent _fir_Mode = FiringIntent::Sleep;
 	std::atomic<bool> Online{false};
 
 	bool ReadSnapshot()
@@ -110,16 +125,14 @@ struct Rc::Impl
 		{
 			motor_feedback[index] = *rc.InMotorFeedback[index];
 		}
+
+		#pragma region Gimbal
+		/* 云台模块暂未启用，先注释原云台控制逻辑
 		headImuReport = *rc.InHeadImu;
 		bodyImuReport = *rc.InBodyImu;
 		head_imu_report = headImuReport;
 
 		static GimbalControlMode _last_mode = GimbalControlMode::Sleep;
-		static bool _last_stop = false;
-		static bool _last_shutter = false;
-		static bool _last_thumbwheel[4] = {};
-		static bool _last_left_button = false;
-		static bool _last_right_button = false;
 		GimbalCmd _gimbal_cmd{
 			.Mode = GimbalControlMode::Sleep,
 			.Target = {
@@ -128,32 +141,59 @@ struct Rc::Impl
 				.Yaw = {.Value = headImuReport.Yaw.Value},
 			},
 		};
-
-		//关控保护
+		*/
+		#pragma endregion
+		
+		// 关控保护
 		if (!ReadSnapshot())
 		{
-			hole2Gyro = false;
+			// hole2Gyro = false;
 			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
+			const auto& _info = Snapshot.info;
 			_last_stop = false;
 			_last_shutter = false;
+			_last_left_button = false;
+			_last_right_button = false;
+			// 关控后驱动会保持拨轮最后数值，边沿缓存同步为该值，避免未拨动也触发边沿。
+			_last_thumbwheel[0] = (_info.thumbwheel.step[RC_TB_UP] != 0);
+			_last_thumbwheel[1] = (_info.thumbwheel.step[RC_TB_MU] != 0);
+			_last_thumbwheel[2] = (_info.thumbwheel.step[RC_TB_MD] != 0);
+			_last_thumbwheel[3] = (_info.thumbwheel.step[RC_TB_DN] != 0);
 			for (bool& edge : thumbwheelEdge)
 			{
 				edge = false;
 			}
-			_last_left_button = false;
-			_last_right_button = false;
 			stopEdge = false;
 			shutterEdge = false;
 			leftButtonEdge = false;
 			rightButtonEdge = false;
-			gimbal_cmd_debug = _gimbal_cmd;
-			rc.OutGimbalTarget(_gimbal_cmd);
-			_last_mode = _gimbal_cmd.Mode;
+			// gimbal_cmd_debug = _gimbal_cmd;
+			// rc.OutGimbalTarget(_gimbal_cmd);
+			// _last_mode = _gimbal_cmd.Mode;
+			_fir_Mode = FiringIntent::Sleep;
+			rc.OutShootTarget(_fir_Mode);
 			return;
 		}
 
 		//开控
 		const auto& _info = Snapshot.info;
+		const bool _thumbwheel_step[4] = {
+			_info.thumbwheel.step[RC_TB_UP] != 0, // 向左拨底
+			_info.thumbwheel.step[RC_TB_MU] != 0, // 向右拨底
+			_info.thumbwheel.step[RC_TB_MD] != 0,
+			_info.thumbwheel.step[RC_TB_DN] != 0,
+		};
+		for (int i = 0; i < 4; ++i)
+		{
+			thumbwheelEdge[i] = (_thumbwheel_step[i] != _last_thumbwheel[i]);
+			_last_thumbwheel[i] = _thumbwheel_step[i];
+		}
+		stopEdge = OnPressed(_info.stop, _last_stop);
+		shutterEdge = OnPressed(_info.shutter, _last_shutter);
+		leftButtonEdge = OnPressed(_info.left_button, _last_left_button);
+		rightButtonEdge = OnPressed(_info.right_button, _last_right_button);
+		#pragma region Gimbal
+		/*
 		_gimbal_cmd.Mode = _last_mode;
 		const bool initMechanical = _last_mode == GimbalControlMode::Sleep;
 
@@ -206,76 +246,97 @@ struct Rc::Impl
 			_info.thumbwheel.step[RC_TB_DN] != 0,
 		};
 		// 开控首帧同步驱动保留的状态位，后续帧才检测翻转。
-		for (int i = 0; i < 4; ++i)
-		{
-			thumbwheelEdge[i] = !initMechanical && (_thumbwheel_step[i] != _last_thumbwheel[i]);
-			_last_thumbwheel[i] = _thumbwheel_step[i];
-		}
-		stopEdge = OnPressed(_info.stop, _last_stop);
-		shutterEdge = OnPressed(_info.shutter, _last_shutter);
-		leftButtonEdge = OnPressed(_info.left_button, _last_left_button);
-		rightButtonEdge = OnPressed(_info.right_button, _last_right_button);
-
+*/
+		#pragma endregion
+			if (_fir_Mode == FiringIntent::Once)
+			{
+				_fir_Mode = FiringIntent::Idle;
+			}
 		switch (_info.mode_switch)
 		{
 			// 0: C 档, 1: N 档, 2: S 档
 		case 0:
-		{
-
-			switch (_gimbal_cmd.Mode)
 			{
-			case GimbalControlMode::Gyro:
-				if (shutterEdge)
-				{
-					_gimbal_cmd.Mode = GimbalControlMode::Hole;
-				}
-				else if (thumbwheelEdge[RC_TB_MU])
-				{
-					_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
-				}
-				break;
-			case GimbalControlMode::Hole:
-				if (shutterEdge)
-				{
-					_gimbal_cmd.Mode = GimbalControlMode::Gyro;
-				}
-				break;
-			case GimbalControlMode::Mechanical:
-				if (thumbwheelEdge[RC_TB_MU])
-				{
-					_gimbal_cmd.Mode = GimbalControlMode::Gyro;
-				}
-				break;
-			default:
+				#pragma region Gimbal
+				// switch (_gimbal_cmd.Mode)
+				// {
+				// case GimbalControlMode::Gyro:
+				// 	if (shutterEdge)
+				// 	{
+				// 		_gimbal_cmd.Mode = GimbalControlMode::Hole;
+				// 	}
+				// 	else if (thumbwheelEdge[RC_TB_MU])
+				// 	{
+				// 		_gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+				// 	}
+				// 	break;
+				// case GimbalControlMode::Hole:
+				// 	if (shutterEdge)
+				// 	{
+				// 		_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+				// 	}
+				// 	break;
+				// case GimbalControlMode::Mechanical:
+				// 	if (thumbwheelEdge[RC_TB_MU])
+				// 	{
+				// 		_gimbal_cmd.Mode = GimbalControlMode::Gyro;
+				// 	}
+				// 	break;
+				// default:
+				// 	break;
+				// }
+				#pragma endregion
 				break;
 			}
-			break;
-		}
 		case 1:
+			{
+
+			
 			break;
+			}
 		case 2:
+			{
+				#pragma region Shoot
+				// 右拨在连发与待命之间切换。
+				if(thumbwheelEdge[1])
+				{
+					_fir_Mode = _fir_Mode == FiringIntent::Continuosly
+					              ? FiringIntent::Idle
+					              : FiringIntent::Continuosly;
+				}
+				// 扳机产生单发命令，下一周期回到待命。
+				if (shutterEdge)
+				{
+					_fir_Mode = FiringIntent::Once;
+				}
+				if(stopEdge)
+				{
+					_fir_Mode = FiringIntent::Sleep;
+				}
+				#pragma endregion
+
 			break;
+			}
 		default:
 			break;
 		}
 
-
+	#pragma region Gimbal
+	/*
 		hole2Gyro = _gimbal_cmd.Mode == GimbalControlMode::Gyro
 		    && (hole2Gyro || _last_mode == GimbalControlMode::Hole);
 
 		switch (_gimbal_cmd.Mode)
 		{
 		case GimbalControlMode::Mechanical:
-			/*
-			if (!initMechanical)
-			{
-				mecPitchTarget = std::clamp(
-				    mecPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP),
-				    Config.HeadPitchDownLimit,
-				    Config.HeadPitchUpLimit
-				);
-			}
-			*/
+			// if (!initMechanical)
+			// {
+			// 	mecPitchTarget = std::clamp(
+			// 	    mecPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP),
+			// 	    Config.HeadPitchDownLimit,
+			// 	    Config.HeadPitchUpLimit
+			// 	);
+			// }
 			_gimbal_cmd.Target.Pitch.Value = mecPitchTarget;
 			_gimbal_cmd.Target.Yaw.Value = mecYawTarget;
 
@@ -331,6 +392,22 @@ struct Rc::Impl
 		_last_mode = _gimbal_cmd.Mode;
 		gimbal_cmd_debug = _gimbal_cmd;
 		rc.OutGimbalTarget(_gimbal_cmd);
+*/
+		#pragma endregion
+
+		#pragma region Shoot
+		if(motor_feedback[static_cast<int>(MotorIndex::DIAL_MOTOR)].Temperature>70.F)
+		{
+			_fir_Mode = FiringIntent::Sleep;
+			LOG_WRN("dial motor over temperature");
+		}
+		rc.FeedSpeedTarget(Config.FeedSpeed);
+		for (auto &FricSpeedsTarget : rc.FricSpeedsTarget)
+		{
+			FricSpeedsTarget(Config.FirSpeed);
+		}
+		rc.OutShootTarget(_fir_Mode);
+		#pragma endregion
 
 			// rc.OutChassisTarget(
 			//     models::ChassisCmd{
