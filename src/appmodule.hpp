@@ -18,7 +18,6 @@ using breeze::models::MotorReport;
 inline MotorReport shooter_feed_feedback_debug{};
 } // namespace app
 
-/* 云台模块暂未启用，先整体注释保证编译
 #pragma region Gimbal
 
 #include <breeze/gimbal/yaw2_pitch2_pid.hpp>
@@ -152,7 +151,6 @@ inline void ConnectGimbal(ramen::Pusher<>& moduleTick)
 } // namespace app
 
 #pragma endregion
-*/
 
 #pragma region Shooter
 
