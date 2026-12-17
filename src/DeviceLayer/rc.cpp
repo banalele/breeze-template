@@ -176,6 +176,7 @@ struct Rc::Impl
 			_fir_Mode = FiringIntent::Sleep;
 			rc.OutShootTarget(_fir_Mode);
 			#pragma endregion
+			rc.OutChassisTarget(models::ChassisCmd{}, models::Workstate::Offline);
 			return;
 		}
 
@@ -199,7 +200,6 @@ struct Rc::Impl
 
 		#pragma region Gimbal
 		_gimbal_cmd.Mode = _last_mode;
-		const bool initMechanical = _last_mode == GimbalControlMode::Sleep;
 
 		switch (_last_mode)
 		{
@@ -290,14 +290,6 @@ struct Rc::Impl
 		switch (_gimbal_cmd.Mode)
 		{
 		case GimbalControlMode::Mechanical:
-			// if (!initMechanical)
-			// {
-			// 	mecPitchTarget = std::clamp(
-			// 	    mecPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP),
-			// 	    Config.HeadPitchDownLimit,
-			// 	    Config.HeadPitchUpLimit
-			// 	);
-			// }
 			_gimbal_cmd.Target.Pitch.Value = mecPitchTarget;
 			_gimbal_cmd.Target.Yaw.Value = mecYawTarget;
 
@@ -402,18 +394,20 @@ struct Rc::Impl
 		}
 		rc.OutShootTarget(_fir_Mode);
 		#pragma endregion
-
-			// rc.OutChassisTarget(
-			//     models::ChassisCmd{
-			//         // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
-			//         .Speed = {
-			//             .X = {.Value = ScaleChannel(_info.ch3, Config.MaxLinearSpeed)},
-			//             .Y = {.Value = ScaleChannel(_info.ch2, Config.MaxLinearSpeed)},
-			//         },
-			//         // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
-			//         .Cycle = {.Value = -ScaleChannel(_info.ch0, Config.MaxCycleSpeed)},
-			//     }
-			// );
+		#pragma region Chassis
+		rc.OutChassisTarget(
+		    models::ChassisCmd{
+		        // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
+		        .Speed = {
+		            .X = {.Value = ScaleChannel(_info.ch3, Config.ChassisMaxLinearSpeed)},
+		            .Y = {.Value = ScaleChannel(_info.ch2, Config.ChassisMaxLinearSpeed)},
+		        },
+		        // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
+		        .Cycle = {.Value = -ScaleChannel(_info.ch0, Config.ChassisMaxCycleSpeed)},
+		    },
+		    models::Workstate::Online
+		);
+		#pragma endregion
 	}
 };
 
