@@ -104,6 +104,7 @@ struct Rc::Impl
 	bool leftButtonEdge = false;
 	bool rightButtonEdge = false;
 	bool thumbwheelEdge[4] = {};
+	bool spinEnabled = false;
 	bool _last_stop = false;
 	bool _last_shutter = false;
 	bool _last_left_button = false;
@@ -146,6 +147,7 @@ struct Rc::Impl
 		// 关控保护
 		if (!ReadSnapshot())
 		{
+			spinEnabled = false;
 			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
 			const auto& _info = Snapshot.info;
 			_last_stop = false;
@@ -176,7 +178,7 @@ struct Rc::Impl
 			_fir_Mode = FiringIntent::Sleep;
 			rc.OutShootTarget(_fir_Mode);
 			#pragma endregion
-			rc.OutChassisTarget(models::ChassisCmd{}, models::Workstate::Offline);
+			rc.OutChassisTarget(gimbal2chassis::ChassisMode::Sleep, models::ChassisCmd{});
 			return;
 		}
 
@@ -393,19 +395,50 @@ struct Rc::Impl
 			FricSpeedsTarget(Config.FirSpeed);
 		}
 		rc.OutShootTarget(_fir_Mode);
-		#pragma endregion
-		#pragma region Chassis
+#pragma endregion
+#pragma region Chassis
+		using gimbal2chassis::ChassisMode;
+		ChassisMode chassis_mode = ChassisMode::Sleep;
+		float cycle_speed = 0.0F;
+		using enum GimbalControlMode;
+		switch (_gimbal_cmd.Mode)
+		{
+		case Sleep:
+		default:
+			spinEnabled = false;
+			break;
+		case Mechanical:
+			spinEnabled = false;
+			chassis_mode = ChassisMode::Mechanical;
+			// Cycle 逆时针为正，与摇杆向右为正相反。
+			cycle_speed = -ScaleChannel(_info.ch0, Config.ChassisMaxCycleSpeed);
+			break;
+		case Gyro:
+		case Hole:
+			chassis_mode = ChassisMode::Gyro;
+			if (_info.mode_switch==0)
+				if (thumbwheelEdge[RC_TB_UP])
+				{
+					spinEnabled = !spinEnabled;
+				}
+			if (spinEnabled)
+			{
+				chassis_mode = ChassisMode::Spin;
+				cycle_speed = 360.0F; // 度/秒，逆时针。
+			}
+			break;
+		}
+
 		rc.OutChassisTarget(
+		    chassis_mode,
 		    models::ChassisCmd{
 		        // Speed.X 为左右, 右为正; Speed.Y 为前后, 前为正.
 		        .Speed = {
 		            .X = {.Value = ScaleChannel(_info.ch3, Config.ChassisMaxLinearSpeed)},
 		            .Y = {.Value = ScaleChannel(_info.ch2, Config.ChassisMaxLinearSpeed)},
 		        },
-		        // ChassisCmd 约定逆时针为正, 与摇杆向右为正相反.
-		        .Cycle = {.Value = -ScaleChannel(_info.ch0, Config.ChassisMaxCycleSpeed)},
-		    },
-		    models::Workstate::Online
+		        .Cycle = {.Value = cycle_speed},
+		    }
 		);
 		#pragma endregion
 	}
@@ -416,6 +449,10 @@ Rc::Rc(const struct device* remote) : Rc(remote, Param{}) {}
 Rc::Rc(const struct device* remote, const Param& param)
     : InTick([this]() { _impl.InTick(*this); }),
       OutOnline([this](bool& out) { out = _impl.Online.load(std::memory_order_relaxed); }),
+      MotorTheta([this](models::Degree<float>& out) {
+          const auto body_yaw = *InMotorFeedback[static_cast<int>(MotorIndex::YAW_BIG)];
+          out.Value = body_yaw.Online ? body_yaw.Position - _impl.Config.BodyYawZero : 0.0F;
+      }),
       _impl(*new (_storage) Impl{.Remote = remote, .Config = param})
 {
 	static_assert(sizeof(Impl) <= IMPL_SIZE);

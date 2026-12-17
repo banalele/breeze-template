@@ -50,6 +50,8 @@ static void Connect()
     moduleFrame.out >> moduleTick;
     app::ConnectGimbal(moduleFrame.out);
     app::ConnectShoot(moduleFrame.out);
+    app::ConnectGimbal2Chassis(moduleFrame.out);
+    app::ConnectChassis(moduleFrame.out);
     iwdgFrame.out >> iwdgTick;
     monitorFrame.out >> monitorTick;
 }

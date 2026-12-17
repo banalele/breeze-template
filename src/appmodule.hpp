@@ -71,7 +71,7 @@ inline breeze::gimbal::PidParam headYawHoleSpeed{
 
 // 机身 Yaw (YAW_BIG)
 inline breeze::gimbal::PidParam bodyYawGyroAngle{
-    .Kp = -10.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
+    .Kp = -20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 0.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam bodyYawGyroSpeed{
     .Kp = 0.03F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
@@ -301,6 +301,139 @@ inline void ConnectShoot(ramen::Pusher<>& moduleTick)
 	shooter.Out.FricOutput[0] >> motor[static_cast<int>(MotorIndex::SHOOT_L)].Torque;
 	shooter.Out.FricOutput[1] >> motor[static_cast<int>(MotorIndex::SHOOT_R)].Torque;
 	shooter.Out.FeedOutput >> motor[static_cast<int>(MotorIndex::DIAL_MOTOR)].Torque;
+}
+
+} // namespace app
+
+#pragma endregion
+
+#pragma region gimbal2chassis
+
+#include "gimbal2chassis.hpp"
+
+namespace app
+{
+// 底盘跟随云台的角度环。误差单位为度，输出单位为度每秒，增益待实车整定。
+inline const breeze::gimbal2chassis::Gimbal2Chassis::Param gimbal2ChassisParam{
+    .ChassisGyroPid = breeze::gimbal2chassis::CyclePid{{
+        .Kp = 10.0F,
+        .Ki = 0.0F,
+        .Kd = 0.0F,
+        .LimitI = 0.0F,
+        .InteralSeperation = 0.0F,
+        .MaxOutput = 600.0F,
+        .InputDeadband = 0.0F,
+    }},
+};
+
+inline breeze::gimbal2chassis::Gimbal2Chassis appGimbal2Chassis{gimbal2ChassisParam};
+
+inline void ConnectGimbal2Chassis(ramen::Pusher<>& moduleTick)
+{
+    rc.OutChassisTarget >> appGimbal2Chassis.InMachTarget;
+    appGimbal2Chassis.Theta >> rc.MotorTheta;
+    moduleTick >> appGimbal2Chassis.InTick;
+}
+
+} // namespace app
+
+#pragma endregion
+
+#pragma region Chassis
+
+#include <breeze/chassis/chassis_omni.hpp>
+
+namespace app
+{
+namespace chassis = breeze::chassis;
+namespace device = breeze::device;
+namespace models = breeze::models;
+
+/* 底盘几何参数, 单位: m; 需按实车标定. */
+inline constexpr chassis::Config appChassisCfg{
+    .WheelRadius = {0.076F},   // 轮半径
+    .ChassisRadius = {0.260F}, // 旋转半径
+};
+
+/*
+ * 轮速环参数. 当前设备层 DJI 电机直接按电流码下发, 所以满量程取 ±16384;
+ * Kp / Ki / Kd 与死区按实车整定.
+ */
+inline constexpr chassis::PidConfig appPidCfg{
+    .Kp = 350.0F,
+    .Ki = 0.0F,
+    .Kd = 0.0F,
+    .InputDeadband = 5.0F,   // <= 0 表示不启用
+    .MaxIntegral = 8000.0F,     // <= 0 表示不限幅
+    .IntegralSeparation = 0.0F,
+    .MaxOutput = 16384.0F,   // <= 0 表示不限幅
+};
+
+/*
+ * 默认全向轮组合: 车体向前时四个轮子转速都为正, 模块层不需要再翻转符号.
+ * DirectionScale() 只对 Clockwise 返回 -1, 所以这里的"不取反"值是 CounterClockwise.
+ * 单个电机的安装/接线反相已在设备层 Motor::Conversion.Direction 统一, 不要两边同时取反.
+ */
+inline constexpr chassis::WheelConfig appWheelCfg{
+    .Direction = chassis::PositiveDirection::CounterClockwise,
+    .SpeedPid = appPidCfg,
+};
+
+inline constexpr chassis::omni::MotorConfig appMotorCfg{
+    .LeftFront = appWheelCfg,
+    .LeftBehind = appWheelCfg,
+    .RightFront = appWheelCfg,
+    .RightBehind = appWheelCfg,
+};
+
+/* 底盘模块实例. */
+inline chassis::omni::Module appChassis(appChassisCfg, appMotorCfg);
+
+/* 设备层反馈 -> 模块 MotorReport: 输出轴 度/秒 换算成 rpm. */
+inline models::MotorReport toMotorReport(const device::MotorFeedback& feedback)
+{
+    return models::MotorReport{
+        .Angle = {feedback.Position},
+        .Speed = {feedback.Speed / 6.0F},
+        .Torque = {0.0F}, // 设备层给的是电流码, 无法还原成 N·m
+        .Temperature = {static_cast<std::int16_t>(feedback.Temperature)},
+    };
+}
+
+inline ramen::PullUnary<models::MotorReport, device::MotorFeedback> appLfReport{
+    [](const device::MotorFeedback& feedback) { return toMotorReport(feedback); }};
+inline ramen::PullUnary<models::MotorReport, device::MotorFeedback> appLbReport{
+    [](const device::MotorFeedback& feedback) { return toMotorReport(feedback); }};
+inline ramen::PullUnary<models::MotorReport, device::MotorFeedback> appRfReport{
+    [](const device::MotorFeedback& feedback) { return toMotorReport(feedback); }};
+inline ramen::PullUnary<models::MotorReport, device::MotorFeedback> appRbReport{
+    [](const device::MotorFeedback& feedback) { return toMotorReport(feedback); }};
+
+/**
+ * @brief 装配模块间连接; 在 Device_Init() 之后调用一次.
+ * @note 周期驱动由 传入的 moduleTick 负责, 这里不启动线程.
+ */
+inline void ConnectChassis(ramen::Pusher<>& moduleTick)
+{
+    moduleTick >> appChassis.InTick;
+    appGimbal2Chassis.OutChassisTarget >> appChassis.Target;
+
+    /* 电机反馈 -> 底盘. */
+    appLfReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LF)].Feedback;
+    appLbReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LB)].Feedback;
+    appRfReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RF)].Feedback;
+    appRbReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RB)].Feedback;
+
+    appChassis.LeftFrontReport >> appLfReport.out;
+    appChassis.LeftBehindReport >> appLbReport.out;
+    appChassis.RightFrontReport >> appRfReport.out;
+    appChassis.RightBehindReport >> appRbReport.out;
+
+    /* 底盘力矩 -> 电机. */
+    appChassis.LeftFrontTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LF)].Control;
+    appChassis.LeftBehindTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LB)].Control;
+    appChassis.RightFrontTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RF)].Control;
+    appChassis.RightBehindTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RB)].Control;
 }
 
 } // namespace app

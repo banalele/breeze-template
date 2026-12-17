@@ -16,6 +16,7 @@
 #include <ramen.hpp>
 #include <zephyr/device.h>
 
+#include "gimbal2chassis.hpp"
 #include "device_motor.hpp"
 
 namespace breeze::device
@@ -24,7 +25,7 @@ namespace breeze::device
 constexpr float CHANNEL_LIMIT = 660.0F;
 #pragma region Gimbal
 /* 云台 Gyro 模式每周期最大步进, 单位: 度. */
-constexpr float YAW_STEP = 1.0F;
+constexpr float YAW_STEP = 2.0F;
 constexpr float PITCH_STEP = 0.2F;
 /* 云台水平时陀螺仪安全 Pitch 范围 */
 constexpr float SAFE_IMU_PITCH_MIN = -20.0F;
@@ -82,10 +83,12 @@ public:
 
 	#pragma region Chassis
 	/**
-	 * @brief 底盘速度目标, 附带遥控器在线状态.
-	 * @note 离线或数据无效时发布全零目标与 Workstate::Offline.
+	 * @brief 底盘控制模式和速度目标。
+	 * @note 遥控器离线或数据无效时发布 Sleep 和全零目标。
 	 */
-	ramen::Pusher<models::ChassisCmd, models::Workstate> OutChassisTarget;
+	ramen::Pusher<gimbal2chassis::ChassisMode, models::ChassisCmd> OutChassisTarget;
+	/** @brief 调用时拉取 YAW_BIG 相对零点角度，单位为度。电机离线时返回零。 */
+	ramen::Pullable<models::Degree<float>> MotorTheta;
 	#pragma endregion
 
 	#pragma region Gimbal
