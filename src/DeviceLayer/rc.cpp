@@ -32,13 +32,11 @@ ImuAngularReport head_imu_report{};
 
 namespace
 {
-#pragma region Gimbal
 template <typename T>
 constexpr bool Near(T a, T b, T eps)
 {
 	return std::abs(a - b) < eps;
 }
-#pragma endregion
 
 bool OnPressed(std::uint8_t button, bool& last) noexcept
 {
@@ -48,13 +46,13 @@ bool OnPressed(std::uint8_t button, bool& last) noexcept
 	return edge;
 }
 
-#pragma region Gimbal
 float ScaleChannel(std::int16_t channel, float max) noexcept
 {
 	const float raw = std::clamp(static_cast<float>(channel), -CHANNEL_LIMIT, CHANNEL_LIMIT);
 	return raw / CHANNEL_LIMIT * max;
 }
 
+#pragma region Gimbal
 float WrapYaw(float angle) noexcept
 {
 	angle = std::fmod(angle + 180.0F, 360.0F);
@@ -148,9 +146,6 @@ struct Rc::Impl
 		// 关控保护
 		if (!ReadSnapshot())
 		{
-			#pragma region Gimbal
-			hole2Gyro = false;
-			#pragma endregion
 			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
 			const auto& _info = Snapshot.info;
 			_last_stop = false;
@@ -171,12 +166,16 @@ struct Rc::Impl
 			leftButtonEdge = false;
 			rightButtonEdge = false;
 			#pragma region Gimbal
+			hole2Gyro = false;
 			gimbal_cmd_debug = _gimbal_cmd;
 			rc.OutGimbalTarget(_gimbal_cmd);
 			_last_mode = _gimbal_cmd.Mode;
 			#pragma endregion
+
+			#pragma region Shoot
 			_fir_Mode = FiringIntent::Sleep;
 			rc.OutShootTarget(_fir_Mode);
+			#pragma endregion
 			return;
 		}
 
@@ -197,6 +196,7 @@ struct Rc::Impl
 		shutterEdge = OnPressed(_info.shutter, _last_shutter);
 		leftButtonEdge = OnPressed(_info.left_button, _last_left_button);
 		rightButtonEdge = OnPressed(_info.right_button, _last_right_button);
+
 		#pragma region Gimbal
 		_gimbal_cmd.Mode = _last_mode;
 		const bool initMechanical = _last_mode == GimbalControlMode::Sleep;
@@ -243,17 +243,12 @@ struct Rc::Impl
 			default:
 				break;
 		}
-		#pragma endregion
-			if (_fir_Mode == FiringIntent::Once)
-			{
-				_fir_Mode = FiringIntent::Idle;
-			}
+
+		// 0: C 档, 1: N 档, 2: S 档
 		switch (_info.mode_switch)
 		{
-			// 0: C 档, 1: N 档, 2: S 档
 		case 0:
 			{
-				#pragma region Gimbal
 				switch (_gimbal_cmd.Mode)
 				{
 				case GimbalControlMode::Gyro:
@@ -281,43 +276,14 @@ struct Rc::Impl
 				default:
 					break;
 				}
-				#pragma endregion
 				break;
 			}
 		case 1:
-			{
-
-			
-			break;
-			}
 		case 2:
-			{
-				#pragma region Shoot
-				// 右拨在连发与待命之间切换。
-				if(thumbwheelEdge[1])
-				{
-					_fir_Mode = _fir_Mode == FiringIntent::Continuosly
-					              ? FiringIntent::Idle
-					              : FiringIntent::Continuosly;
-				}
-				// 扳机产生单发命令，下一周期回到待命。
-				if (shutterEdge)
-				{
-					_fir_Mode = FiringIntent::Once;
-				}
-				if(stopEdge)
-				{
-					_fir_Mode = FiringIntent::Sleep;
-				}
-				#pragma endregion
-
-			break;
-			}
 		default:
 			break;
 		}
 
-		#pragma region Gimbal
 		hole2Gyro = _gimbal_cmd.Mode == GimbalControlMode::Gyro
 		    && (hole2Gyro || _last_mode == GimbalControlMode::Hole);
 
@@ -390,13 +356,47 @@ struct Rc::Impl
 		#pragma endregion
 
 		#pragma region Shoot
-		if(motor_feedback[static_cast<int>(MotorIndex::DIAL_MOTOR)].Temperature>70.F)
+		if (_fir_Mode == FiringIntent::Once)
+		{
+			_fir_Mode = FiringIntent::Idle;
+		}
+
+		// 0: C 档, 1: N 档, 2: S 档
+		switch (_info.mode_switch)
+		{
+		case 2:
+			{
+				// 右拨在连发与待命之间切换。
+				if (thumbwheelEdge[1])
+				{
+					_fir_Mode = _fir_Mode == FiringIntent::Continuosly
+					              ? FiringIntent::Idle
+					              : FiringIntent::Continuosly;
+				}
+				// 扳机产生单发命令，下一周期回到待命。
+				if (shutterEdge)
+				{
+					_fir_Mode = FiringIntent::Once;
+				}
+				if (stopEdge)
+				{
+					_fir_Mode = FiringIntent::Sleep;
+				}
+				break;
+			}
+		case 0:
+		case 1:
+		default:
+			break;
+		}
+
+		if (motor_feedback[static_cast<int>(MotorIndex::DIAL_MOTOR)].Temperature > 70.F)
 		{
 			_fir_Mode = FiringIntent::Sleep;
 			LOG_WRN("dial motor over temperature");
 		}
 		rc.FeedSpeedTarget(Config.FeedSpeed);
-		for (auto &FricSpeedsTarget : rc.FricSpeedsTarget)
+		for (auto& FricSpeedsTarget : rc.FricSpeedsTarget)
 		{
 			FricSpeedsTarget(Config.FirSpeed);
 		}
