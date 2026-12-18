@@ -55,11 +55,12 @@ public:
 		/// 摩擦轮目标转速, 单位 rpm.
 		models::Rpm<float> FirSpeed{.Value = 1000.0F};
 		/// 拨盘连发目标角速度, 单位 °/s.
-		float FeedSpeed = 360.0F;
+		float FeedSpeed = 720.0F;
 		#pragma endregion
 
 		#pragma region Gimbal
 		float BodyYawZero = 165.0F;
+		float BodyYawBackZero = -15.F;
 		float HeadYawZero = 147.0F;
 		float UpPitch = 18.0F;
 		float DownPitch = -122.0F;
@@ -104,7 +105,7 @@ public:
 	/**
 	 * @brief 电机反馈输入, 按 MotorIndex 数值索引, 在 InTick 中拉取.
 	 */
-	ramen::Puller<MotorFeedback> InMotorFeedback[static_cast<int>(MotorIndex::MOTOR_COUNT)];
+	ramen::Puller<MotorFeedback> InMotorFeedback[MOTOR_COUNT];
 
 	#pragma region Gimbal
 	/**

@@ -22,7 +22,7 @@ using models::ImuAngularReport;
 using breeze::models::FiringIntent;
 using breeze::models::FiringMode;
 /* 调试用: 最近一次拉取的电机反馈, 可在调试器/Live Watch 中直接观察. */
-MotorFeedback motor_feedback[static_cast<int>(MotorIndex::MOTOR_COUNT)]{};
+MotorFeedback motor_feedback[MOTOR_COUNT]{};
 #pragma region Gimbal
 /* 调试用: 最近一次发布的云台命令, 可在调试器/Live Watch 中直接观察. */
 GimbalCmd gimbal_cmd_debug{};
@@ -123,7 +123,7 @@ struct Rc::Impl
 
 	void InTick(Rc& rc)
 	{
-		for (int index = 0; index < static_cast<int>(MotorIndex::MOTOR_COUNT); ++index)
+		for (int index = 0; index < MOTOR_COUNT; ++index)
 		{
 			motor_feedback[index] = *rc.InMotorFeedback[index];
 		}
@@ -212,19 +212,24 @@ struct Rc::Impl
 				//更新陀螺仪和机械模式的目标值，避免切换模式时出现大幅度跳变
 				gyroYawTarget = headImuReport.Yaw.Value;
 				gyroPitchTarget = headImuReport.Pitch.Value;
-				mecYawTarget = Config.HeadYawZero;
+				mecYawTarget = Config.BodyYawZero;
+				if (std::abs(WrapYaw(motor_feedback[YAW_BIG].Position - Config.BodyYawZero)) > 90.F)
+				{
+					//换头
+					mecYawTarget = Config.BodyYawBackZero;
+				}
 				mecPitchTarget = Config.HeadPitchUpZero;
 				break;
 			case GimbalControlMode::Mechanical: {
 				constexpr float maxGyroEntrySpeed = 5.0F; // 度/秒
-				const auto& bigPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)];
-				const auto& smallPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)];
-				const auto& bigYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_BIG)];
-				const auto& smallYaw = motor_feedback[static_cast<int>(MotorIndex::YAW_SMALL)];
+				const auto& bigPitch = motor_feedback[PITCH_BIG];
+				const auto& smallPitch = motor_feedback[PITCH_SMALL];
+				const auto& bigYaw = motor_feedback[YAW_BIG];
+				const auto& smallYaw = motor_feedback[YAW_SMALL];
 				const bool readyForGyro =
 					Near(bigPitch.Position, Config.UpPitch, 2.0F)
 					&& Near(smallPitch.Position, Config.HeadPitchUpZero, 2.0F)
-					&& Near(bigYaw.Position, Config.BodyYawZero, 5.0F)
+					&& Near(bigYaw.Position,mecYawTarget, 3.0F)
 					&& Near(smallYaw.Position, Config.HeadYawZero, 2.0F)
 					&& std::abs(smallPitch.Speed) < maxGyroEntrySpeed
 					&& std::abs(smallYaw.Speed) < maxGyroEntrySpeed
@@ -299,13 +304,11 @@ struct Rc::Impl
 			gyroPitchTarget = headImuReport.Pitch.Value;
 			break;
 		case GimbalControlMode::Gyro: {
-			const auto& smallPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_SMALL)];
 			//更新机械模式的目标值，避免切换模式时出现大幅度跳变
-			mecPitchTarget = smallPitch.Position;
+				mecPitchTarget = motor_feedback[PITCH_SMALL].Position;
 
-			const auto& bigPitch = motor_feedback[static_cast<int>(MotorIndex::PITCH_BIG)];
 			//当从hole到gyro时要保持小pitch和机身水平,不更新yawtarget
-			if (hole2Gyro && !Near(bigPitch.Position, Config.UpPitch, 2.0F))
+				if (hole2Gyro && !Near(motor_feedback[PITCH_BIG].Position, Config.UpPitch, 2.0F))
 			{
 				_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
 				_gimbal_cmd.Target.Pitch.Value = bodyImuReport.Roll.Value;
@@ -313,17 +316,18 @@ struct Rc::Impl
 			}
 
 			//一键转头
-			// if (rightButtonEdge)
-			// {
-			// 	gyroYawTarget += 180;
-			// }
+			if (rightButtonEdge)
+			{
+				gyroYawTarget += 180;
+			}
 			gyroYawTarget = WrapYaw(
 				gyroYawTarget - ScaleChannel(_info.ch0, YAW_STEP));
 			_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
 
 			// 这几行用来在 bigPitch 到位的那一帧，把小俯仰从跟随机身 Roll 切回正常的 Gyro 目标
 			//先更新当前的pitch读取值
-			const auto [pitch_min, pitch_max] = DynamicImuPitchLimits(headImuReport, smallPitch, Config);
+				const auto [pitch_min, pitch_max] =
+				    DynamicImuPitchLimits(headImuReport, motor_feedback[PITCH_SMALL], Config);
 			const float pitchTarget = hole2Gyro
 			    ? headImuReport.Pitch.Value
 			    : gyroPitchTarget + ScaleChannel(_info.ch1, PITCH_STEP);
@@ -333,12 +337,16 @@ struct Rc::Impl
 			break;
 		}
 		case GimbalControlMode::Hole:
-			_gimbal_cmd.Target.Pitch.Value = Config.HeadPitchDownZero;
+			//电机角度映射保证平行
+			_gimbal_cmd.Target.Pitch.Value =Config.HeadPitchDownZero + (motor_feedback[PITCH_BIG].Position-Config.DownPitch)/2.F;
+			// 一键转头
+			if (rightButtonEdge)
+			{
+				gyroYawTarget += 180;
+			}
 			gyroYawTarget = WrapYaw(
 				gyroYawTarget - ScaleChannel(_info.ch0, YAW_STEP));
 			_gimbal_cmd.Target.Yaw.Value = gyroYawTarget;
-
-			gyroPitchTarget = headImuReport.Pitch.Value;
 			break;
 		default:
 			break;
@@ -384,7 +392,7 @@ struct Rc::Impl
 			break;
 		}
 
-		if (motor_feedback[static_cast<int>(MotorIndex::DIAL_MOTOR)].Temperature > 70.F)
+		if (motor_feedback[DIAL_MOTOR].Temperature > 70.F)
 		{
 			_fir_Mode = FiringIntent::Sleep;
 			LOG_WRN("dial motor over temperature");
@@ -450,7 +458,7 @@ Rc::Rc(const struct device* remote, const Param& param)
     : InTick([this]() { _impl.InTick(*this); }),
       OutOnline([this](bool& out) { out = _impl.Online.load(std::memory_order_relaxed); }),
       MotorTheta([this](models::Degree<float>& out) {
-          const auto body_yaw = *InMotorFeedback[static_cast<int>(MotorIndex::YAW_BIG)];
+          const auto body_yaw = *InMotorFeedback[YAW_BIG];
           out.Value = body_yaw.Online ? robotpilots::algorithm::Deadband(body_yaw.Position - _impl.Config.BodyYawZero,3.F) : 0.0F;
       }),
       _impl(*new (_storage) Impl{.Remote = remote, .Config = param})
