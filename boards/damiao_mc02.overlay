@@ -145,7 +145,7 @@
         motor-type = "MG";
         label = "dial_motor";
         control-mode = "single_control";
-        Tx-feq = <500>;
+        Tx-feq = <1000>;
         motor-encoder = <65532>;
         motor-transmission-ratio = <10>;     //减速比在拨盘处已经被包含，拨盘电机不需要再设置减速比
     };

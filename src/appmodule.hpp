@@ -185,8 +185,8 @@ inline const breeze::shooter::FeedConfig ShooterFeedConfig{
     .Direction = breeze::shooter::MotorDirection::Forward,
     .PositionPid =
         {
-            .Kp = 8.0f,
-            .Ki = 2.0f,
+            .Kp = 15.0f,
+            .Ki = 1.0f,
             .Kd = 0.0f,
             .InputDeadband = 0.0f,
             .MaxOutput = 1000.0f,
@@ -195,8 +195,8 @@ inline const breeze::shooter::FeedConfig ShooterFeedConfig{
         },
     .PositionSpeedPid =
         {
-            .Kp = 1.5f,
-            .Ki = 0.0f,
+            .Kp = 1.2f,
+            .Ki = 0.1f,
             .Kd = 0.0f,
             .InputDeadband = 0.0f,
             .MaxOutput = 2048.0f,
@@ -205,8 +205,8 @@ inline const breeze::shooter::FeedConfig ShooterFeedConfig{
         },
     .SpeedPid =
         {
-            .Kp = 1.5f,
-            .Ki = 0.5f,
+            .Kp = 1.2f,
+            .Ki = 0.1f,
             .Kd = 0.0f,
             .InputDeadband = 0.0f,
             .MaxOutput = 2048.0f,
@@ -226,7 +226,7 @@ inline const breeze::shooter::FeedConfig ShooterFeedConfig{
             .ShootTimeOut = 400,
             .HandleStuckReverseTimeout = 400,
             .HandleStuckReloadTimeout = 400,
-            .PositionTolerance = 5.0f,
+            .PositionTolerance = 0.5f,
             .RetryMaxCount = 1,
         },
 };
