@@ -41,7 +41,7 @@ static void Connect()
 {
     sensorFrame.out >> imu_tick;
     rcFrame.out >> rc.InTick;
-    for (int index = 0; index < static_cast<int>(breeze::device::MotorIndex::MOTOR_COUNT); ++index)
+    for (int index = 0; index < breeze::device::MOTOR_COUNT; ++index)
     {
         rc.InMotorFeedback[index] >> breeze::device::motor[index].Feedback;
     }

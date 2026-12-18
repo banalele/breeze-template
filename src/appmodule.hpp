@@ -9,7 +9,7 @@
 
 namespace app
 {
-using breeze::device::MotorIndex;
+using enum breeze::device::MotorIndex;
 using breeze::device::MotorReportFrom;
 using breeze::device::motor;
 using breeze::models::MotorReport;
@@ -26,25 +26,25 @@ namespace app
 {
 inline ramen::Pullable<MotorReport> headYawFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::YAW_SMALL)].Feedback(feedback);
+	motor[YAW_SMALL].Feedback(feedback);
 	output = MotorReportFrom(feedback);
 }};
 
 inline ramen::Pullable<MotorReport> bodyYawFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::YAW_BIG)].Feedback(feedback);
+	motor[YAW_BIG].Feedback(feedback);
 	output = MotorReportFrom(feedback);
 }};
 
 inline ramen::Pullable<MotorReport> headPitchFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::PITCH_SMALL)].Feedback(feedback);
+	motor[PITCH_SMALL].Feedback(feedback);
 	output = MotorReportFrom(feedback);
 }};
 
 inline ramen::Pullable<MotorReport> bodyPitchFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::PITCH_BIG)].Feedback(feedback);
+	motor[PITCH_BIG].Feedback(feedback);
 	output = MotorReportFrom(feedback);
 }};
 
@@ -104,7 +104,7 @@ inline breeze::gimbal::PidParam headPitchMechanicalSpeed{
     .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam headPitchHoleAngle{
     .Kp = 20.F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 0.0F,
-    .InteralSeperation = 0.0F, .MaxOutput = 100.0F, .InputDeadband = 0.0F};
+    .InteralSeperation = 0.0F, .MaxOutput = 300.0F, .InputDeadband = 0.0F};
 inline breeze::gimbal::PidParam headPitchHoleSpeed{
     .Kp = 0.01F, .Ki = 0.0F, .Kd = 0.0F, .LimitI = 10.0F,
     .InteralSeperation = 0.0F, .MaxOutput = 10.0F, .InputDeadband = 0.0F};
@@ -140,10 +140,10 @@ inline void ConnectGimbal(ramen::Pusher<>& moduleTick)
 	gimbal.InHeadPitchMotor >> headPitchFeedback;
 	gimbal.InBodyPitchMotor >> bodyPitchFeedback;
 
-	gimbal.OutHeadYawMotor >> motor[static_cast<int>(MotorIndex::YAW_SMALL)].Control;
-	gimbal.OutBodyYawMotor >> motor[static_cast<int>(MotorIndex::YAW_BIG)].Control;
-	gimbal.OutHeadPitchMotor >> motor[static_cast<int>(MotorIndex::PITCH_SMALL)].Control;
-	gimbal.OutBodyPitchMotor >> motor[static_cast<int>(MotorIndex::PITCH_BIG)].Control;
+	gimbal.OutHeadYawMotor >> motor[YAW_SMALL].Control;
+	gimbal.OutBodyYawMotor >> motor[YAW_BIG].Control;
+	gimbal.OutHeadPitchMotor >> motor[PITCH_SMALL].Control;
+	gimbal.OutBodyPitchMotor >> motor[PITCH_BIG].Control;
 
 	rc.OutGimbalTarget >> gimbal.InMachTarget;
 }
@@ -238,19 +238,19 @@ inline const breeze::shooter::ShooterConfig<2> ShooterConfig{
 
 inline ramen::Pullable<MotorReport> shooterLeftFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::SHOOT_L)].Feedback(feedback);
+	motor[SHOOT_L].Feedback(feedback);
 	output = MotorReportFrom(feedback);
 }};
 
 inline ramen::Pullable<MotorReport> shooterRightFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::SHOOT_R)].Feedback(feedback);
+	motor[SHOOT_R].Feedback(feedback);
 	output = MotorReportFrom(feedback);
 }};
 
 inline ramen::Pullable<MotorReport> shooterFeedFeedback{[](MotorReport& output) {
 	breeze::device::MotorFeedback feedback{};
-	auto& dialMotor = motor[static_cast<int>(MotorIndex::DIAL_MOTOR)];
+	auto& dialMotor = motor[DIAL_MOTOR];
 	dialMotor.Feedback(feedback);
 	output = MotorReportFrom(feedback);
 	const auto* lkFeedback = dialMotor.Lk()->get_single_data(dialMotor.Device());
@@ -261,19 +261,19 @@ inline ramen::Pullable<MotorReport> shooterFeedFeedback{[](MotorReport& output) 
 
 inline ramen::Pullable<bool> shooterLeftStuck{[](bool& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::SHOOT_L)].Feedback(feedback);
+	motor[SHOOT_L].Feedback(feedback);
 	output = feedback.Stuck;
 }};
 
 inline ramen::Pullable<bool> shooterRightStuck{[](bool& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::SHOOT_R)].Feedback(feedback);
+	motor[SHOOT_R].Feedback(feedback);
 	output = feedback.Stuck;
 }};
 
 inline ramen::Pullable<bool> shooterFeedStuck{[](bool& output) {
 	breeze::device::MotorFeedback feedback{};
-	motor[static_cast<int>(MotorIndex::DIAL_MOTOR)].Feedback(feedback);
+	motor[DIAL_MOTOR].Feedback(feedback);
 	output = feedback.Stuck;
 }};
 
@@ -298,9 +298,9 @@ inline void ConnectShoot(ramen::Pusher<>& moduleTick)
 	shooter.In.FricStuck[1] >> shooterRightStuck;
 	shooter.In.FeedStuck >> shooterFeedStuck;
 
-	shooter.Out.FricOutput[0] >> motor[static_cast<int>(MotorIndex::SHOOT_L)].Torque;
-	shooter.Out.FricOutput[1] >> motor[static_cast<int>(MotorIndex::SHOOT_R)].Torque;
-	shooter.Out.FeedOutput >> motor[static_cast<int>(MotorIndex::DIAL_MOTOR)].Torque;
+	shooter.Out.FricOutput[0] >> motor[SHOOT_L].Torque;
+	shooter.Out.FricOutput[1] >> motor[SHOOT_R].Torque;
+	shooter.Out.FeedOutput >> motor[DIAL_MOTOR].Torque;
 }
 
 } // namespace app
@@ -419,10 +419,10 @@ inline void ConnectChassis(ramen::Pusher<>& moduleTick)
     appGimbal2Chassis.OutChassisTarget >> appChassis.Target;
 
     /* 电机反馈 -> 底盘. */
-    appLfReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LF)].Feedback;
-    appLbReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LB)].Feedback;
-    appRfReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RF)].Feedback;
-    appRbReport.in >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RB)].Feedback;
+    appLfReport.in >> device::motor[CHASSIS_LF].Feedback;
+    appLbReport.in >> device::motor[CHASSIS_LB].Feedback;
+    appRfReport.in >> device::motor[CHASSIS_RF].Feedback;
+    appRbReport.in >> device::motor[CHASSIS_RB].Feedback;
 
     appChassis.LeftFrontReport >> appLfReport.out;
     appChassis.LeftBehindReport >> appLbReport.out;
@@ -430,10 +430,10 @@ inline void ConnectChassis(ramen::Pusher<>& moduleTick)
     appChassis.RightBehindReport >> appRbReport.out;
 
     /* 底盘力矩 -> 电机. */
-    appChassis.LeftFrontTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LF)].Control;
-    appChassis.LeftBehindTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_LB)].Control;
-    appChassis.RightFrontTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RF)].Control;
-    appChassis.RightBehindTorque >> device::motor[static_cast<int>(MotorIndex::CHASSIS_RB)].Control;
+    appChassis.LeftFrontTorque >> device::motor[CHASSIS_LF].Control;
+    appChassis.LeftBehindTorque >> device::motor[CHASSIS_LB].Control;
+    appChassis.RightFrontTorque >> device::motor[CHASSIS_RF].Control;
+    appChassis.RightBehindTorque >> device::motor[CHASSIS_RB].Control;
 }
 
 } // namespace app
