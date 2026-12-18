@@ -19,7 +19,7 @@ namespace
 
 } // namespace
 
-Motor motor[static_cast<int>(MotorIndex::MOTOR_COUNT)] = {
+Motor motor[MOTOR_COUNT] = {
 	Motor{MotorConfig{
 		BREEZE_MOTOR_DT(DT_NODELABEL(chassis_lf)),
 		.Conversion = {.MaxOutput = 12000.0f, .Direction = -1.0f},
@@ -69,14 +69,13 @@ Motor motor[static_cast<int>(MotorIndex::MOTOR_COUNT)] = {
 
 int Motor_Init(void)
 {
-	static const char *const motor_names[static_cast<int>(
-		MotorIndex::MOTOR_COUNT)] = {
+	static const char *const motor_names[MOTOR_COUNT] = {
 		"chassis_lf", "chassis_lb", "chassis_rb", "chassis_rf", "yaw_big",
 		"dial_motor", "shoot_l", "shoot_r", "pitch_big", "pitch_small", "yaw_small",
 	};
 
 	int first_error = 0;
-	for (int i = 0; i < static_cast<int>(MotorIndex::MOTOR_COUNT); ++i)
+	for (int i = 0; i < MOTOR_COUNT; ++i)
 	{
 		const int ret = motor[i].Init();
 		if ((ret != 0) && (ret != -EALREADY))
