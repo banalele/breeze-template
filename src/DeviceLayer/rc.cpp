@@ -451,7 +451,7 @@ Rc::Rc(const struct device* remote, const Param& param)
       OutOnline([this](bool& out) { out = _impl.Online.load(std::memory_order_relaxed); }),
       MotorTheta([this](models::Degree<float>& out) {
           const auto body_yaw = *InMotorFeedback[static_cast<int>(MotorIndex::YAW_BIG)];
-          out.Value = body_yaw.Online ? body_yaw.Position - _impl.Config.BodyYawZero : 0.0F;
+          out.Value = body_yaw.Online ? robotpilots::algorithm::Deadband(body_yaw.Position - _impl.Config.BodyYawZero,3.F) : 0.0F;
       }),
       _impl(*new (_storage) Impl{.Remote = remote, .Config = param})
 {
