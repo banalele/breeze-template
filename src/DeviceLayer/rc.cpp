@@ -380,10 +380,6 @@ struct Rc::Impl
 				{
 					_fir_Mode = FiringIntent::Once;
 				}
-				if (stopEdge)
-				{
-					_fir_Mode = FiringIntent::Sleep;
-				}
 				break;
 			}
 		case 0:
@@ -396,6 +392,10 @@ struct Rc::Impl
 		{
 			_fir_Mode = FiringIntent::Sleep;
 			LOG_WRN("dial motor over temperature");
+		}
+		if (stopEdge)
+		{
+			_fir_Mode = FiringIntent::Sleep;
 		}
 		rc.FeedSpeedTarget(Config.FeedSpeed);
 		for (auto& FricSpeedsTarget : rc.FricSpeedsTarget)
