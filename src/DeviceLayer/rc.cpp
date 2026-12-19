@@ -15,19 +15,23 @@ LOG_MODULE_REGISTER(rc, LOG_LEVEL_INF);
 namespace breeze::device
 {
 #pragma region Gimbal
+#if 0
 using models::GimbalCmd;
 using models::GimbalControlMode;
 using models::ImuAngularReport;
+#endif
 #pragma endregion
 using breeze::models::FiringIntent;
 using breeze::models::FiringMode;
 /* 调试用: 最近一次拉取的电机反馈, 可在调试器/Live Watch 中直接观察. */
 MotorFeedback motor_feedback[MOTOR_COUNT]{};
 #pragma region Gimbal
+#if 0
 /* 调试用: 最近一次发布的云台命令, 可在调试器/Live Watch 中直接观察. */
 GimbalCmd gimbal_cmd_debug{};
 /* 调试用: 最近一次拉取的头部 IMU 姿态, 可在调试器/Live Watch 中直接观察. */
 ImuAngularReport head_imu_report{};
+#endif
 #pragma endregion
 
 namespace
@@ -53,6 +57,7 @@ float ScaleChannel(std::int16_t channel, float max) noexcept
 }
 
 #pragma region Gimbal
+#if 0
 float WrapYaw(float angle) noexcept
 {
 	angle = std::fmod(angle + 180.0F, 360.0F);
@@ -81,6 +86,7 @@ std::pair<float, float> DynamicImuPitchLimits(
 	}
 	return {dynamic_min, dynamic_max};
 }
+#endif
 #pragma endregion
 
 } // namespace
@@ -91,6 +97,7 @@ struct Rc::Impl
 	Param Config{};
 	rc_sensor_t Snapshot{};
 	#pragma region Gimbal
+#if 0
 	ImuAngularReport headImuReport{};
 	ImuAngularReport bodyImuReport{};
 	float gyroYawTarget = 0.0F;
@@ -98,6 +105,7 @@ struct Rc::Impl
 	float mecYawTarget = 0.0F;
 	float mecPitchTarget = 0.0F;
 	bool hole2Gyro = false;
+#endif
 	#pragma endregion
 	bool stopEdge = false;
 	bool shutterEdge = false;
@@ -129,6 +137,7 @@ struct Rc::Impl
 		}
 
 		#pragma region Gimbal
+#if 0
 		headImuReport = *rc.InHeadImu;
 		bodyImuReport = *rc.InBodyImu;
 		head_imu_report = headImuReport;
@@ -142,6 +151,7 @@ struct Rc::Impl
 				.Yaw = {.Value = headImuReport.Yaw.Value},
 			},
 		};
+#endif
 		#pragma endregion
 		
 		// 关控保护
@@ -168,10 +178,12 @@ struct Rc::Impl
 			leftButtonEdge = false;
 			rightButtonEdge = false;
 			#pragma region Gimbal
+#if 0
 			hole2Gyro = false;
 			gimbal_cmd_debug = _gimbal_cmd;
 			rc.OutGimbalTarget(_gimbal_cmd);
 			_last_mode = _gimbal_cmd.Mode;
+#endif
 			#pragma endregion
 
 			#pragma region Shoot
@@ -201,6 +213,7 @@ struct Rc::Impl
 		rightButtonEdge = OnPressed(_info.right_button, _last_right_button);
 
 		#pragma region Gimbal
+#if 0
 		_gimbal_cmd.Mode = _last_mode;
 
 		switch (_last_mode)
@@ -355,6 +368,7 @@ struct Rc::Impl
 		_last_mode = _gimbal_cmd.Mode;
 		gimbal_cmd_debug = _gimbal_cmd;
 		rc.OutGimbalTarget(_gimbal_cmd);
+#endif
 		#pragma endregion
 
 		#pragma region Shoot
@@ -406,8 +420,11 @@ struct Rc::Impl
 #pragma endregion
 #pragma region Chassis
 		using gimbal2chassis::ChassisMode;
-		ChassisMode chassis_mode = ChassisMode::Sleep;
-		float cycle_speed = 0.0F;
+		// 云台模块已注释掉，底盘固定按机械模式响应摇杆。
+		ChassisMode chassis_mode = ChassisMode::Mechanical;
+		// Cycle 逆时针为正，与摇杆向右为正相反。
+		float cycle_speed = -ScaleChannel(_info.ch0, Config.ChassisMaxCycleSpeed);
+#if 0
 		using enum GimbalControlMode;
 		switch (_gimbal_cmd.Mode)
 		{
@@ -436,6 +453,7 @@ struct Rc::Impl
 			}
 			break;
 		}
+#endif
 
 		rc.OutChassisTarget(
 		    chassis_mode,

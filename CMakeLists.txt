@@ -55,7 +55,7 @@ target_include_directories(app PRIVATE
 target_link_libraries(app PRIVATE
     ramenx
     breeze::module::sensors
-    breeze::module::gimbal
+    # breeze::module::gimbal
     breeze_shooter
     breeze_module_chassis
 )

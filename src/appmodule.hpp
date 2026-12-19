@@ -20,6 +20,7 @@ inline MotorReport shooter_feed_feedback_debug{};
 
 #pragma region Gimbal
 
+#if 0
 #include <breeze/gimbal/yaw2_pitch2_pid.hpp>
 
 namespace app
@@ -149,6 +150,7 @@ inline void ConnectGimbal(ramen::Pusher<>& moduleTick)
 }
 
 } // namespace app
+#endif
 
 #pragma endregion
 

@@ -48,7 +48,7 @@ static void Connect()
     rc.InHeadImu >> headImu.OutAngular;
     rc.InBodyImu >> bodyImu.OutAngular;
     moduleFrame.out >> moduleTick;
-    app::ConnectGimbal(moduleFrame.out);
+    // app::ConnectGimbal(moduleFrame.out);
     app::ConnectShoot(moduleFrame.out);
     app::ConnectGimbal2Chassis(moduleFrame.out);
     app::ConnectChassis(moduleFrame.out);
@@ -60,7 +60,7 @@ static void Start()
 {
     sensorFrame.start();
     rcFrame.start();
-    gimbal.Start();
+    // gimbal.Start();
 	moduleFrame.start();
     iwdgFrame.start();
     monitorFrame.start();
