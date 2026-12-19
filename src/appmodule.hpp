@@ -316,7 +316,7 @@ namespace app
 // 底盘跟随云台的角度环。误差单位为度，输出单位为度每秒，增益待实车整定。
 inline const breeze::gimbal2chassis::Gimbal2Chassis::Param gimbal2ChassisParam{
     .ChassisGyroPid = breeze::gimbal2chassis::CyclePid{{
-        .Kp = 10.0F,
+        .Kp = 7.0F,
         .Ki = 0.0F,
         .Kd = 0.0F,
         .LimitI = 0.0F,
