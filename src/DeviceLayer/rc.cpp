@@ -190,6 +190,7 @@ struct Rc::Impl
 		head_imu_report_debug = headImuReport;
 
 		static GimbalControlMode _last_mode = GimbalControlMode::Sleep;
+		static bool _turning_flag = false;
 		GimbalCmd gimbal_cmd{
 			.Mode = GimbalControlMode::Sleep,
 			.Target = {
@@ -207,6 +208,7 @@ struct Rc::Impl
 			spinEnabled = false;
 			turnEnabled = false;
 			patEnabled.store(false, std::memory_order_relaxed);
+			_turning_flag = false;
 			// 离线期间不保留输入边沿状态，避免重连后把旧状态识别为新按键事件。
 			const auto& info = Snapshot.info;
 			_last_stop = false;
@@ -267,15 +269,15 @@ struct Rc::Impl
 		{
 		case 0:
 		{
-			
-			break;
-		}
-		case 1:
-		{
 			if (rightButtonEdge)
 			{
 				turnEnabled = true;
 			}
+			break;
+		}
+		case 1:
+		{
+			
 			if (thumbwheelEdge[RC_TB_UP])
 			{
 				spinEnabled = !spinEnabled;
@@ -332,10 +334,17 @@ struct Rc::Impl
 				gimbal_cmd.Mode = GimbalControlMode::Mechanical;
 				if (ready_for_gyro)
 				{
+					_turning_flag = false;
 					gimbal_cmd.Mode = GimbalControlMode::Gyro;
 					gyroPitchTarget = headImuReport.Pitch.Value;
 				}
-				break;
+
+				if (_turning_flag && Near(big_yaw.Position, mecYawTarget, 3.0F))
+				{
+					_turning_flag = false;
+					gimbal_cmd.Mode = GimbalControlMode::Gyro;
+				}
+					break;
 			}
 			case GimbalControlMode::Hole:{
 
@@ -370,6 +379,7 @@ struct Rc::Impl
 				case GimbalControlMode::Mechanical:
 					if (thumbwheelEdge[RC_TB_MU])
 					{
+						_turning_flag = false;
 						gimbal_cmd.Mode = GimbalControlMode::Gyro;
 					}
 					break;
@@ -424,7 +434,12 @@ struct Rc::Impl
 			if (turnEnabled)
 			{
 				turnEnabled = false;
-				gyroYawTarget += 180;
+				_turning_flag = true;
+				mecYawTarget = WrapYaw(mecYawTarget + 180.F);
+				gimbal_cmd.Mode = GimbalControlMode::Mechanical;
+				gimbal_cmd.Target.Yaw.Value = mecYawTarget;
+				gimbal_cmd.Target.Pitch.Value = mecPitchTarget;
+				break;
 			}
 			
 			// 这几行是hole到gyro用来在 big_pitch 到位的那一帧，把小俯仰从跟随机身 Roll 切回正常的 Gyro 目标
