@@ -1,114 +1,58 @@
 # Breeze Template
 
-## IMU 更新
+基于 Zephyr 的应用模板，默认开发板为 `damiao_mc02`。
 
-板级 DTS 提供 BMI088 的加速度计节点 `bmi08x_accel` 和陀螺仪节点 `bmi08x_gyro`。设备层在 `Device_Init()` 中创建 IMU，并在启动时完成零偏校准。校准期间需要保持设备静止。
+## 编译和烧录
 
-更新帧在设备层创建，并在 `Device_Init()` 末尾启动：`sensorFrame` 以 1 ms 周期产生事件，连接到 `imu_tick`。
+先按 [Breeze 快速开始](../../breeze/README.md#快速开始) 配好工作区和工具链。在工作区根目录执行：
 
-```cpp
-ramen::FrameProvider<2048> sensorFrame{
-    {.period = K_MSEC(1), .priority = proc_UpdateTaskPriority, .name = "sensor_tick"}
-};
-
-sensorFrame.out >> imu_tick;
-sensorFrame.start();
+```bash
+source env.sh
+cd breeze-app/breeze-template
+west build -b damiao_mc02 -d build .
+west flash -d build
 ```
 
-启动代码放在 IMU 零偏标定之后，避免标定期间被 1 ms 采样打断。应用不需要再自行创建或启动这个帧。
+烧录前连接开发板和调试器，默认使用 OpenOCD。修改代码后，在应用目录执行 `west build -d build` 重新编译，再烧录。
 
-`imu_tick` 内部调用 `headImu.InTick()`，负责采样与姿态解算。需要姿态数据时，直接拉取 `headImu.OutAngular`；它不触发采样，只按最近一次 tick 的结果计算角度。
+## 启动和使用
 
-```cpp
-breeze::models::ImuAngularReport report;
-headImu.OutAngular(report);
+- 上电后保持设备静止约 1 秒，等待机身 BMI088 完成校准。
+- 头部使用 ATOM-IMU，连接 `usart10`；遥控器使用 VT13。
+- 遥控器上线后，云台先进入机械模式回零，到位且低速后自动进入 Gyro。
+- 右摇杆控制云台，左摇杆控制底盘平移；具体按键和挡位功能在 `rc.cpp` 中调整。
+- 遥控器离线或数据无效时，云台、底盘和发射控制进入 Sleep。
 
-const float yaw = report.Yaw.Value;
-const float rollRate = report.RollRate.Value;
-```
+## 常用修改位置
 
-`OutAngular` 与 `InTick` 需要串行访问。在另一条线程中读取时，应自行加锁，或者改为把 `headImu.OutAngular` 连接到一个 `Pusher` 由更新帧统一推送。
+| 要修改的内容 | 文件 |
+| --- | --- |
+| 启动流程、周期任务和模块接线 | [src/main.cpp](src/main.cpp) |
+| 遥控器按键、挡位和模式切换 | [src/DeviceLayer/rc.cpp](src/DeviceLayer/rc.cpp) |
+| 遥控器默认参数、云台零点和限位 | [src/DeviceLayer/rc.hpp](src/DeviceLayer/rc.hpp) 中的 `Rc::Param` |
+| 模块参数、PID 和输入输出连接 | [src/appmodule.hpp](src/appmodule.hpp) |
+| 电机方向和输出换算 | [src/DeviceLayer/device_motor.cpp](src/DeviceLayer/device_motor.cpp) |
+| 任务优先级 | [src/ConfigLayer/conf_task.hpp](src/ConfigLayer/conf_task.hpp) |
+| 驱动和功能开关 | [prj.conf](prj.conf) |
 
-输出类型是 `breeze::models::ImuAngularReport`。
+周期在 `main.cpp` 中设置：传感器 1 ms、遥控器 7 ms、模块 2 ms、看门狗 100 ms、监控 10 ms。启动和连接已由入口处理，新增功能时接入对应周期即可。
 
-```cpp
-struct ImuAngularReport
-{
-    Degree<float> Yaw;
-    Degree<float> Roll;
-    Degree<float> Pitch;
+## 调试
 
-    Degree<float> YawRate;
-    Degree<float> RollRate;
-    Degree<float> PitchRate;
-};
-```
+- 日志通过 RTT 通道 0 输出。
+- 在 `main.cpp` 的 `monitorTick` 中向 `vofa_data` 添加浮点数据，通过 RTT 通道 1 输出。
+- 使用应用目录的 `openocd.cfg` 调试时，VOFA+ 选择 TCP 客户端，连接 `127.0.0.1:9091`，协议选择 JustFloat。
 
-`Yaw`、`Roll`、`Pitch` 的单位是度。`YawRate`、`RollRate`、`PitchRate` 的单位是度每秒。每个 `Degree<float>` 的数值通过 `.Value` 读取。
+## 文件头和命名规范
 
-## 遥控器
+源文件头注明 `@file`、`@brief`、版权和许可证，格式参考 `main.cpp`、`rc.cpp`。
 
-当前板级配置使用 VT13 遥控器。设备节点是 `remote_vt13`，绑定到 `uart8`，串口参数为 921600 波特率、8 数据位、无校验、1 停止位。应用配置启用了以下选项。
+| 变量类型 | 命名规则 | 示例 |
+| --- | --- | --- |
+| config 结构体配置变量 | 大驼峰 `PascalCase` | `HeadPitchUpZero` |
+| 声明为 `private` 的成员变量及函数内部的 `static` 变量 | 下划线前缀加蛇形 | `_gimbal_cmd`、`_last_stop` |
+| 临时变量 | 蛇形 `snake_case` | `pitch_target` |
+| 其余变量 | 小驼峰 `camelCase` | `gyroYawTarget` |
+| 调试变量 | 蛇形加 `_debug` 后缀 | `gimbal_cmd_debug` |
 
-```ini
-CONFIG_REMOTE=y
-CONFIG_REMOTE_PROTOCOL_VT13=y
-CONFIG_UART_ASYNC_API=y
-```
-
-`Device_Init()` 会先检查遥控器设备是否就绪。读取遥控器状态时使用 `remote_read()` 获取独立快照。
-
-```cpp
-#include <drivers/remote.h>
-
-rc_sensor_t remote_report{};
-const int ret = remote_read(remote_dev, &remote_report);
-
-if (ret == 0 && remote_report.is_online && remote_report.err == NORMAL) {
-    const int16_t right_x = remote_report.info.ch0;
-    const int16_t right_y = remote_report.info.ch1;
-    const int16_t left_x = remote_report.info.ch2;
-    const int16_t left_y = remote_report.info.ch3;
-}
-```
-
-VT13 摇杆通道的正常范围是 `-660` 到 `660`。`ch0` 和 `ch1` 是右摇杆左右、上下，`ch2` 和 `ch3` 是左摇杆左右、上下。`mode_switch` 的原始值为 `0=C`、`1=N`、`2=S`。VT13 的 `s1` 和 `s2` 是占位字段，不能用来读取 VT13 挡位。
-
-使用遥控器数据前需要同时检查 `is_online` 和 `err`。`is_online` 为 `false` 时，驱动会保留上一帧数据，业务层不能继续把这些数据用于控制。`err` 可能为 `NORMAL`、`DEV_INIT_ERR`、`DEV_DATA_ERR` 或 `DEV_RX_ERR`。
-
-驱动自动接收和解析数据，并以 1 ms 周期维护按键状态。应用不需要另外创建解析线程。按键边沿状态只保持一个 1 ms 周期，低频读取可能错过边沿。
-
-## 遥控器控制目标
-
-`Rc` 在设备层每 14 ms 调用一次 `remote_read()` 获取快照，并通过 `OutChassisTarget` 发布底盘速度目标。驱动它的帧在 `Device_Init()` 末尾与 `sensorFrame` 一起启动，应用不需要自己创建。
-
-```cpp
-ramen::FrameProvider<512> rcFrame{
-    {.period = K_MSEC(14), .priority = proc_SystemTaskPriority, .name = "rc_tick"}
-};
-
-rcFrame.out >> rc.InTick;
-rcFrame.start();
-```
-
-`OutChassisTarget` 发布 `breeze::models::ChassisCmd`（定义在 modules 的 `control.hpp`），字段使用物理量：`Speed` 是 `Vec2<Meter<float>>`，`Cycle` 是 `Degree<float>`。
-
-| 字段 | 含义 | 来源 | 正方向 |
-| --- | --- | --- | --- |
-| `Speed.X` | 右移速度，m/s | 左摇杆左右 `ch2` | 右 |
-| `Speed.Y` | 前进速度，m/s | 左摇杆上下 `ch3` | 前 |
-| `Cycle` | 自转速度，deg/s | 右摇杆左右 `ch0` | 逆时针 |
-
-摇杆满量程 `±660` 线性映射到 `Param::MaxLinearSpeed` 和 `Param::MaxCycleSpeed`，默认分别为 10 m/s 和 360 deg/s。`Cycle` 按 `ChassisCmd` 的约定取逆时针为正，与摇杆右推（顺时针）相反，因此发布时取了相反数。`remote_read()` 失败、`is_online` 为 `false` 或 `err` 不是 `NORMAL` 时，`OutChassisTarget` 发布全零目标，底盘应保持停止。
-
-连接目标的示例：
-
-```cpp
-ramen::Pushable<breeze::models::ChassisCmd> onChassisTarget =
-    [](const breeze::models::ChassisCmd& target) {
-        // target.Speed.X.Value / target.Speed.Y.Value / target.Cycle.Value
-    };
-rc.OutChassisTarget >> onChassisTarget;
-```
-
-`OutOnline` 是 `ramen::Pullable<bool>`，可在其他任务中读取遥控器在线状态。
+调试变量按专门规则命名；`Impl` 中未声明为 `private` 的成员使用小驼峰。

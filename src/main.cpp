@@ -1,3 +1,18 @@
+/**
+ * @file main.cpp
+ * @brief 应用入口：初始化设备、连接模块输入输出，并启动传感器、遥控器、模块、看门狗和监控周期任务。
+ *
+ * 命名规范：
+ * - config 结构体的配置变量使用大驼峰（PascalCase）。
+ * - 声明为 private 的成员变量及函数内部的 static 变量使用下划线前缀加蛇形，如 _gimbal_cmd、_last_stop。
+ * - 临时变量使用蛇形（snake_case）。
+ * - 其余变量使用小驼峰（camelCase）。
+ * - 调试变量统一使用蛇形命名并以 _debug 结尾，如 gimbal_cmd_debug。
+ *
+ * @copyright Copyright (c) 2026 RobotPilots-SZU.
+ * @license SPDX-License-Identifier: Apache-2.0
+ */
+
 #include <cstdint>
 #include <SEGGER_RTT.h>
 #include <drivers/remote.h>
